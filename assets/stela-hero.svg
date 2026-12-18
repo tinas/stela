@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Stela: guidance from the org, libraries, teams and the repo flows into one stone stela and out to Claude Code, Copilot, Cursor and AGENTS.md">
+<style>
+.flow { stroke-dasharray: 2 22; stroke-linecap: round; animation: flow 1.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.tw { animation: tw 2.8s ease-in-out infinite alternate; }
+@keyframes tw { from { opacity: .2; } to { opacity: 1; } }
+.drift { animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) { .flow, .tw, .drift { animation: none; } }
+</style>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7D4F1"/><stop offset=".55" stop-color="#DDEAF6"/><stop offset=".9" stop-color="#FBE2C6"/></linearGradient>
+<radialGradient id="sun" cx="862" cy="452" r="300" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFE0A6" stop-opacity=".95"/><stop offset=".35" stop-color="#FFE3B5" stop-opacity=".45"/><stop offset="1" stop-color="#FFE3B5" stop-opacity="0"/></radialGradient>
+<linearGradient id="stone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#BFB197"/><stop offset=".45" stop-color="#DDD2BC"/><stop offset="1" stop-color="#F3ECDD"/></linearGradient>
+<linearGradient id="cap" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C9BCA2"/><stop offset="1" stop-color="#F7F1E4"/></linearGradient>
+<filter id="glow" x="-40%" y="-200%" width="180%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+<clipPath id="frame"><rect width="1280" height="640" rx="28"/></clipPath>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="1280" height="640" fill="url(#sky)"/>
+<rect width="1280" height="640" fill="url(#sun)"/>
+<circle cx="862" cy="452" r="58" fill="#FFD48C"/>
+<g class="drift" fill="#FFFFFF" fill-opacity=".9"><circle cx="900.0" cy="96.0" r="30.6"/><circle cx="930.6" cy="81.6" r="36.0"/><circle cx="968.4" cy="92.4" r="28.8"/><circle cx="993.6" cy="103.2" r="19.8"/><rect x="873.0" y="96.0" width="144.0" height="27.0" rx="13.5"/></g>
+<g class="drift" fill="#FFFFFF" fill-opacity=".9"><circle cx="1110.0" cy="176.0" r="23.8"/><circle cx="1133.8" cy="164.8" r="28.0"/><circle cx="1163.2" cy="173.2" r="22.4"/><circle cx="1182.8" cy="181.6" r="15.4"/><rect x="1089.0" y="176.0" width="112.0" height="21.0" rx="10.5"/></g>
+<g class="drift" fill="#FFFFFF" fill-opacity=".9"><circle cx="812.0" cy="236.0" r="17.0"/><circle cx="829.0" cy="228.0" r="20.0"/><circle cx="850.0" cy="234.0" r="16.0"/><circle cx="864.0" cy="240.0" r="11.0"/><rect x="797.0" y="236.0" width="80.0" height="15.0" rx="7.5"/></g>
+<path d="M930 196 q8.0 -8.0 16.0 0 q8.0 -8.0 16.0 0" fill="none" stroke="#5B6B88" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M962 178 q6.4 -6.4 12.8 0 q6.4 -6.4 12.8 0" fill="none" stroke="#5B6B88" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M1188 96 q7.2 -7.2 14.4 0 q7.2 -7.2 14.4 0" fill="none" stroke="#5B6B88" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M0 470 C160 430 300 440 450 462 C600 486 720 452 880 446 C1030 440 1150 462 1280 456 L1280 640 L0 640 Z" fill="#AFC8DD"/>
+<path d="M0 512 C200 480 380 492 560 506 C760 522 960 494 1280 504 L1280 640 L0 640 Z" fill="#A9CFB2"/>
+<path d="M0 560 C240 530 460 540 640 552 C860 566 1060 546 1280 556 L1280 640 L0 640 Z" fill="#87B697"/>
+<path d="M0 326 C 230 326, 360 322, 580 322" fill="none" stroke="#F26B5E" stroke-width="6"/>
+<path class="flow" d="M0 326 C 230 326, 360 322, 580 322" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="5"/>
+<path d="M0 386 C 230 386, 360 352, 580 352" fill="none" stroke="#6F8DF2" stroke-width="6"/>
+<path class="flow" d="M0 386 C 230 386, 360 352, 580 352" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="5"/>
+<path d="M0 446 C 230 446, 360 382, 580 382" fill="none" stroke="#F0B13E" stroke-width="6"/>
+<path class="flow" d="M0 446 C 230 446, 360 382, 580 382" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="5"/>
+<path d="M0 506 C 230 506, 360 412, 580 412" fill="none" stroke="#46B985" stroke-width="6"/>
+<path class="flow" d="M0 506 C 230 506, 360 412, 580 412" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="5"/>
+<path d="M701 367 C 840 367, 880 284, 1000 284" fill="none" stroke="#6C7A96" stroke-width="4" stroke-opacity=".6"/>
+<path class="flow" d="M701 367 C 840 367, 880 284, 1000 284" fill="none" stroke="#FFFFFF" stroke-opacity=".95" stroke-width="4"/>
+<path d="M701 367 C 840 367, 880 344, 1000 344" fill="none" stroke="#6C7A96" stroke-width="4" stroke-opacity=".6"/>
+<path class="flow" d="M701 367 C 840 367, 880 344, 1000 344" fill="none" stroke="#FFFFFF" stroke-opacity=".95" stroke-width="4"/>
+<path d="M701 367 C 840 367, 880 404, 1000 404" fill="none" stroke="#6C7A96" stroke-width="4" stroke-opacity=".6"/>
+<path class="flow" d="M701 367 C 840 367, 880 404, 1000 404" fill="none" stroke="#FFFFFF" stroke-opacity=".95" stroke-width="4"/>
+<path d="M701 367 C 840 367, 880 464, 1000 464" fill="none" stroke="#6C7A96" stroke-width="4" stroke-opacity=".6"/>
+<path class="flow" d="M701 367 C 840 367, 880 464, 1000 464" fill="none" stroke="#FFFFFF" stroke-opacity=".95" stroke-width="4"/>
+<ellipse cx="680" cy="574" rx="150" ry="12" fill="#5E8C72" opacity=".45"/>
+<rect x="534" y="556" width="212" height="16" rx="3" fill="#CDBFA4"/>
+<rect x="550" y="542" width="180" height="16" rx="3" fill="#DCD0B8"/>
+<path d="M574 544 L581 252 L699 252 L706 544 Z" fill="url(#stone)"/>
+<path d="M699 254 L706 542" stroke="#FBF6EC" stroke-width="3" stroke-opacity=".9"/>
+<rect x="566" y="236" width="148" height="18" rx="3" fill="url(#cap)"/>
+<rect x="576" y="222" width="128" height="16" rx="3" fill="url(#cap)"/>
+<rect x="592" y="316" width="90" height="12" rx="6" fill="#F26B5E" filter="url(#glow)" opacity=".9"/>
+<rect x="592" y="317" width="90" height="10" rx="5" fill="#F26B5E"/>
+<rect x="592" y="346" width="76" height="12" rx="6" fill="#6F8DF2" filter="url(#glow)" opacity=".9"/>
+<rect x="592" y="347" width="76" height="10" rx="5" fill="#6F8DF2"/>
+<rect x="592" y="376" width="84" height="12" rx="6" fill="#F0B13E" filter="url(#glow)" opacity=".9"/>
+<rect x="592" y="377" width="84" height="10" rx="5" fill="#F0B13E"/>
+<rect x="592" y="406" width="66" height="12" rx="6" fill="#46B985" filter="url(#glow)" opacity=".9"/>
+<rect x="592" y="407" width="66" height="10" rx="5" fill="#46B985"/>
+<rect x="592" y="452" width="88" height="6" rx="3" fill="#B3A68C"/>
+<rect x="592" y="472" width="70" height="6" rx="3" fill="#B3A68C"/>
+<rect x="592" y="492" width="80" height="6" rx="3" fill="#B3A68C"/>
+<rect x="592" y="512" width="62" height="6" rx="3" fill="#B3A68C"/>
+<rect x="594" y="272" width="84" height="6" rx="3" fill="#B3A68C"/>
+<rect x="594" y="292" width="66" height="6" rx="3" fill="#B3A68C"/>
+<path class="tw" style="animation-delay:-0.4s" fill="#FFC24D" d="M544 238 Q547.36 246.64 556 250 Q547.36 253.36 544 262 Q540.64 253.36 532 250 Q540.64 246.64 544 238 Z"/>
+<path class="tw" style="animation-delay:-1.6s" fill="#FFC24D" d="M742 227 Q744.52 233.48 751 236 Q744.52 238.52 742 245 Q739.48 238.52 733 236 Q739.48 233.48 742 227 Z"/>
+<path class="tw" style="animation-delay:-2.4s" fill="#FFC24D" d="M750 294 Q751.68 298.32 756 300 Q751.68 301.68 750 306 Q748.32 301.68 744 300 Q748.32 298.32 750 294 Z"/>
+<path class="tw" style="animation-delay:-1.1s" fill="#FFC24D" d="M536 298 Q537.68 302.32 542 304 Q537.68 305.68 536 310 Q534.32 305.68 530 304 Q534.32 302.32 536 298 Z"/>
+<ellipse cx="470" cy="590" rx="14" ry="6" fill="#76A586"/>
+<ellipse cx="492" cy="596" rx="8" ry="4" fill="#76A586"/>
+<ellipse cx="830" cy="594" rx="18" ry="7" fill="#76A586"/>
+<ellipse cx="858" cy="601" rx="9" ry="4" fill="#76A586"/>
+<ellipse cx="210" cy="604" rx="12" ry="5" fill="#76A586"/>
+<ellipse cx="1060" cy="606" rx="15" ry="6" fill="#76A586"/>
+<rect x="28" y="307" width="66" height="38" rx="19" fill="#F26B5E"/>
+<text x="61.0" y="333" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#151A2B">org</text>
+<rect x="28" y="367" width="138" height="38" rx="19" fill="#6F8DF2"/>
+<text x="97.0" y="393" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#151A2B">libraries</text>
+<rect x="28" y="427" width="90" height="38" rx="19" fill="#F0B13E"/>
+<text x="73.0" y="453" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#151A2B">teams</text>
+<rect x="28" y="487" width="78" height="38" rx="19" fill="#46B985"/>
+<text x="67.0" y="513" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#151A2B">repo</text>
+<rect x="1000" y="260" width="232" height="48" rx="24" fill="#FFFFFF" fill-opacity=".94" stroke="#9AA8C2" stroke-width="2"/>
+<text x="1116" y="292" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B2230">Claude Code</text>
+<rect x="1000" y="320" width="232" height="48" rx="24" fill="#FFFFFF" fill-opacity=".94" stroke="#9AA8C2" stroke-width="2"/>
+<text x="1116" y="352" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B2230">Copilot</text>
+<rect x="1000" y="380" width="232" height="48" rx="24" fill="#FFFFFF" fill-opacity=".94" stroke="#9AA8C2" stroke-width="2"/>
+<text x="1116" y="412" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B2230">Cursor</text>
+<rect x="1000" y="440" width="232" height="48" rx="24" fill="#FFFFFF" fill-opacity=".94" stroke="#9AA8C2" stroke-width="2"/>
+<text x="1116" y="472" text-anchor="middle" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#1B2230">AGENTS.md</text>
+<text x="64" y="132" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="88" font-weight="700" fill="#18202E" letter-spacing="-2">Stela</text>
+<text x="66" y="180" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="29" fill="#3A465B">Dependency-managed guidance for coding agents</text>
+<text x="66" y="220" font-family="'Space Grotesk', Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#5E6A80">Spec draft 0.1 · any language · any agent</text>
+</g></svg>

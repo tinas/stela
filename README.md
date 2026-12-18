@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/stela-hero.svg" width="100%" alt="Stela: guidance from the org, libraries, teams and the repo flows into one stone stela and out to Claude Code, Copilot, Cursor and AGENTS.md">
+</p>
+
 # Stela
 
 **Dependency-managed guidance for coding agents.** Spec draft 0.1.
