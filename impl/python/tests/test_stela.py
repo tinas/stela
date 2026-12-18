@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -17,6 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "impl" / "python" / "src"))
 
+from stelaproto import cli  # noqa: E402
 from stelaproto.core import (StelaError, compare_versions, glob_match, langs_for, load_stela,  # noqa: E402
                              normalize_purl, vers_contains)
 from stelaproto.facts import target_facts  # noqa: E402
@@ -279,6 +282,19 @@ class Rendering(TempDir):
         sync(load_workspace(app))
         self.assertEqual((app / "AGENTS.md").read_text(), first)
 
+    def test_claude_reads_agents_md_through_an_import(self):
+        ex = copy_examples(self.tmp)
+        app = ex / "ui-app"
+        (app / "CLAUDE.md").unlink(missing_ok=True)
+        sync(load_workspace(app))
+        claude = (app / "CLAUDE.md").read_text()
+        self.assertIn("\n@AGENTS.md\n", claude)
+        sync(load_workspace(app))
+        self.assertEqual((app / "CLAUDE.md").read_text(), claude)
+        (app / "CLAUDE.md").write_text("# App\n\nRead @AGENTS.md first.\n")
+        sync(load_workspace(app))
+        self.assertEqual((app / "CLAUDE.md").read_text(), "# App\n\nRead @AGENTS.md first.\n")
+
     def test_lock_changes_when_guidance_changes(self):
         ex = copy_examples(self.tmp)
         app = ex / "ui-app"
@@ -316,6 +332,35 @@ class Running(TempDir):
             self.assertEqual(results["pkg:github/acme/org-stela#no-secrets"].status, "failed")  # use: trusted
         finally:
             os.environ["PATH"] = old_path
+
+    def test_check_hook_reads_the_agents_payload(self):
+        ex = copy_examples(self.tmp)
+        app = ex / "ui-app"
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        fake = bin_dir / "semgrep"
+        sarif = {"runs": [{"results": [{"level": "error", "message": {"text": "AcSelect takes :items"}}]}]}
+        fake.write_text(f"#!/bin/sh\ncat <<'EOF'\n{json.dumps(sarif)}\nEOF\n")
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        target = app / "src/modules/campaigns/campaign-filters.vue"
+
+        def run(payload):
+            old_path, old_stdin = os.environ["PATH"], sys.stdin
+            os.environ["PATH"] = f"{bin_dir}{os.pathsep}{old_path}"
+            sys.stdin = io.StringIO(json.dumps(payload))
+            err = io.StringIO()
+            try:
+                with contextlib.redirect_stderr(err):
+                    code = cli.main(["check", "--hook", "--root", str(app)])
+            finally:
+                os.environ["PATH"], sys.stdin = old_path, old_stdin
+            return code, err.getvalue()
+
+        code, err = run({"tool_name": "Edit", "tool_input": {"file_path": str(target)}})
+        self.assertEqual(code, 2)
+        self.assertIn("AcSelect takes :items, not :options", err)
+        self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "ls"}})[0], 0)
+        self.assertEqual(run({"tool_name": "Edit", "tool_input": {"file_path": "/etc/hosts"}})[0], 0)
 
     def test_eval_passes_with_current_guidance_and_fails_with_stale(self):
         ex = copy_examples(self.tmp)

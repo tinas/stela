@@ -1,6 +1,9 @@
 {
   "name": "ui-app",
   "private": true,
+  "scripts": {
+    "postinstall": "stela sync"
+  },
   "dependencies": {
     "@acme/ui-kit": "^2.0.0",
     "@tanstack/vue-query": "^5.62.0",

@@ -82,7 +82,8 @@ def agents_md_block(ws: Workspace, decisions: list[Decision], inline_scoped: boo
 
     lines = [BEGIN, f"<!-- {MARK} from stela.lock. Do not edit this block by hand. -->", "## Stela context", "",
              f"This block comes from {n} stelae listed in `stela.lock`. It runs from general to specific: "
-             "when two parts conflict, the later one wins.", ""]
+             "when two parts conflict, the later one wins. To see exactly what applies to one file, run "
+             "`stela resolve <file> --task <task>`.", ""]
     if always:
         lines += ["### Always", ""]
         for d in always:
@@ -131,6 +132,20 @@ def write_agents_md(path: Path, block: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+IMPORT_RE = re.compile(r"(^|\s)@(\./)?AGENTS\.md\b", re.M)
+
+
+def ensure_claude_import(root: Path) -> bool:
+    """Make sure CLAUDE.md imports AGENTS.md, so Claude Code sees the generated block. True if it wrote."""
+    path = root / "CLAUDE.md"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if IMPORT_RE.search(text):
+        return False
+    block = f"{BEGIN}\n<!-- {MARK}: Claude Code reads AGENTS.md through this import. -->\n@AGENTS.md\n{END}\n"
+    write_agents_md(path, block)
+    return True
+
+
 def _rule_file(target: str, d: Decision, ws: Workspace) -> str:
     ins = d.ins
     if target == "claude":
@@ -157,6 +172,8 @@ def sync(ws: Workspace, targets: list[str] | None = None) -> list[str]:
     if "agents-md" in targets:
         write_agents_md(ws.root / "AGENTS.md", agents_md_block(ws, res.decisions))
         written.append("AGENTS.md")
+        if "claude" in targets and ensure_claude_import(ws.root):
+            written.append("CLAUDE.md")
     scoped = [d for d in res.decisions if d.status == "scoped" and d.ins.kind != "check"]
     for target, sub in TARGET_DIRS.items():
         folder = ws.root / sub

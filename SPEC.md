@@ -310,11 +310,15 @@ Renderers write into the files agents already read. Every generated file or bloc
 | Target | Output | Global `always` | Scoped `always` | `on-demand`, conditional, checks |
 |---|---|---|---|---|
 | `agents-md` | A block in `AGENTS.md` between `<!-- stela:begin -->` and `<!-- stela:end -->` | Inlined | Listed with its globs and location | Listed with summary, condition and location |
-| `claude` | `.claude/rules/stela-<slug>.md` with `paths` front matter | (via `AGENTS.md`) | One file per inscription | (via `AGENTS.md`) |
+| `claude` | `.claude/rules/stela-<slug>.md` with `paths` front matter, and an `@AGENTS.md` import in `CLAUDE.md` when it has none | (via the import) | One file per inscription | (via the import) |
 | `copilot` | `.github/instructions/stela-<slug>.instructions.md` with `applyTo` | (via `AGENTS.md`) | One file per inscription | (via `AGENTS.md`) |
 | `cursor` | `.cursor/rules/stela-<slug>.mdc` with `globs` | (via `AGENTS.md`) | One file per inscription | (via `AGENTS.md`) |
 
 When rendering, a renderer MUST delete the generated files it previously produced that are no longer part of the output. It identifies them by their `stela-` prefix and generated marker.
+
+### 8.3 Running the resolver (informative)
+
+Agents consume Stela by reading the files above; they do not need to run a resolver. The resolver runs where a workspace chooses: after dependency installation, at the start of an agent session, or in CI. A resolver SHOULD offer a quiet sync for session-start hooks, and a check mode that reads the edited file from an agent's hook payload on standard input and exits with status 2 when a check fails (the status Claude Code reports back to the agent). Hooks are configured by the workspace owner only; a stela can never install one (§9).
 
 ---
 

@@ -86,6 +86,7 @@ The backend stela says `overrides = ["pkg:maven/org.springframework.boot/spring-
 ```console
 $ bin/stela sync --root examples/ui-app
 wrote AGENTS.md
+wrote CLAUDE.md
 wrote .claude/rules/stela-pkg-npm-acme-ui-kit-index.md
 wrote .claude/rules/stela-pkg-github-acme-ui-app-module-architecture.md
 wrote .github/instructions/stela-pkg-npm-acme-ui-kit-index.instructions.md
@@ -95,7 +96,7 @@ wrote .cursor/rules/stela-pkg-github-acme-ui-app-module-architecture.mdc
 wrote stela.lock
 ```
 
-The results are committed so you can read them: [ui-app/AGENTS.md](ui-app/AGENTS.md), [ui-app/stela.lock](ui-app/stela.lock), and the rule files under `ui-app/.claude`, `ui-app/.github` and `ui-app/.cursor`. Do the same for [campaign-service](campaign-service/AGENTS.md) and [report-engine](report-engine/AGENTS.md).
+The results are committed so you can read them: [ui-app/AGENTS.md](ui-app/AGENTS.md), [ui-app/CLAUDE.md](ui-app/CLAUDE.md) (an `@AGENTS.md` import), [ui-app/stela.lock](ui-app/stela.lock), and the rule files under `ui-app/.claude`, `ui-app/.github` and `ui-app/.cursor`. Do the same for [campaign-service](campaign-service/AGENTS.md) and [report-engine](report-engine/AGENTS.md).
 
 ## 4. Guidance that proves itself
 
@@ -129,3 +130,16 @@ $ bin/stela check --root examples/ui-app src/modules/campaigns/campaign-filters.
 ```
 
 With [Semgrep](https://semgrep.dev) installed, both checks run and report SARIF findings. The ui-kit check runs only because `ui-app/stela.toml` lists `semgrep` under `[checks] allow`. Without that line, a dependency's check is reported as skipped. The org check is `locked`: no repository can override it.
+
+## 6. Wiring it into the app
+
+[ui-app/package.json](ui-app/package.json) runs `stela sync` after every install, and [ui-app/.claude/settings.json](ui-app/.claude/settings.json) adds two Claude Code hooks: `stela sync --quiet` at session start, and `stela check --hook` after every edit. When a check fails, the hook exits with status 2 and Claude Code shows the findings to the agent:
+
+```console
+$ echo '{"tool_name":"Edit","tool_input":{"file_path":"src/modules/campaigns/campaign-filters.vue"}}' | stela check --hook
+stela check failed: AcSelect takes :items, not :options (pkg:npm/@acme/ui-kit#select-items)
+  error: src/modules/campaigns/campaign-filters.vue:14 AcSelect takes :items in 2.0
+```
+
+(That output used a stand-in for Semgrep that always reports a finding.)
+

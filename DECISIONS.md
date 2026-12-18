@@ -81,3 +81,12 @@ Format: each entry states the decision, the reasons, and the alternatives that w
 **Decision.** The reference implementation is a Python 3.11+ package with no third-party dependencies.
 
 **Why.** It must run anywhere a Java, C++ or SQL team works, without pulling in a JavaScript toolchain. With no dependencies it is also easy to audit. Ports to other languages are welcome. The conformance suite (`conformance/`) defines correct behaviour independently of this implementation.
+
+## D13. Agents read; hooks and CI run
+
+**Decision.** Agents consume Stela only through files they already load. Running `stela` is the job of install scripts, session hooks and CI, which the workspace owner configures. The resolver makes each of these one line: `stela sync --quiet` for a session-start hook, `stela check --hook` for an after-edit hook, and `stela lock --check` for CI. `stela sync` also makes `CLAUDE.md` import `AGENTS.md`, because Claude Code reads guidance through `CLAUDE.md`.
+
+**Why.** An instruction to an agent ("run this tool before you edit") is a soft guarantee: agents skip it, and it costs tokens on every task. Whatever must happen is wired to hooks and CI, where it runs every time. Reading generated files needs no cooperation at all. Hooks come only from the workspace owner, never from a dependency (D7).
+
+**Considered.** Asking agents to call `stela resolve` before every edit (unreliable and slow). An MCP server the agent queries live, which is planned for 0.2 as an addition, not as the only way in.
+

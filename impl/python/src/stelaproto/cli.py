@@ -66,8 +66,10 @@ def cmd_sync(args) -> int:
     ws = load_workspace(_root(args))
     for w in ws.warnings:
         print(f"warning: {w}", file=sys.stderr)
-    for path in sync(ws, args.target or None):
-        print(f"wrote {path}")
+    written = sync(ws, args.target or None)
+    if not args.quiet:
+        for path in written:
+            print(f"wrote {path}")
     return 0
 
 
@@ -86,8 +88,36 @@ def cmd_lock(args) -> int:
     return 0
 
 
+def _hook_files(root: Path) -> list[str]:
+    """Files named in a coding agent's hook payload on stdin (Claude Code: tool_input.file_path)."""
+    try:
+        payload = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError:
+        return []
+    tool_input = payload.get("tool_input") or {}
+    names = [tool_input.get(k) for k in ("file_path", "path", "notebook_path")]
+    files = []
+    for name in filter(None, names):
+        p = Path(name) if Path(name).is_absolute() else root / name
+        if p.is_file() and p.resolve().is_relative_to(root):
+            files.append(str(p))
+    return files
+
+
 def cmd_check(args) -> int:
     ws = load_workspace(_root(args))
+    if args.hook:
+        files = _hook_files(ws.root)
+        results = run_checks(ws, files) if files else []
+        failed = [r for r in results if r.status == "failed"]
+        for r in failed:
+            print(f"stela check failed: {r.ins.title} ({r.ins.ref})", file=sys.stderr)
+            for f in r.findings:
+                print(f"  {f}", file=sys.stderr)
+        return 2 if failed else 0
+    if not args.files:
+        print("error: give the files to check, or --hook", file=sys.stderr)
+        return 2
     results = run_checks(ws, args.files)
     if not results:
         print("no active checks for these files")
@@ -144,10 +174,13 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--task")
     sp = add("sync", cmd_sync, "materialize stelae, render agent files and write stela.lock")
     sp.add_argument("--target", action="append", choices=["agents-md", "claude", "copilot", "cursor"])
+    sp.add_argument("--quiet", action="store_true", help="print nothing (for session-start hooks)")
     sp = add("lock", cmd_lock, "write stela.lock, or verify it with --check")
     sp.add_argument("--check", action="store_true")
     sp = add("check", cmd_check, "run the active checks for the given files")
-    sp.add_argument("files", nargs="+")
+    sp.add_argument("files", nargs="*")
+    sp.add_argument("--hook", action="store_true",
+                    help="read the edited file from a coding agent's hook payload on stdin; exit 2 on failures")
     sp = add("eval", cmd_eval, "run evals with an agent command")
     sp.add_argument("--agent", required=True,
                     help="command run in the eval workspace; {prompt}, {prompt_file} and {workdir} are expanded")

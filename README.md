@@ -88,6 +88,7 @@ Write it where agents read it, and lock it:
 ```console
 $ stela sync
 wrote AGENTS.md                         # a generated block; your own text is kept
+wrote CLAUDE.md                         # imports AGENTS.md for Claude Code
 wrote .claude/rules/stela-…md           # path-scoped rules for Claude Code
 wrote .github/instructions/stela-….md   # … for GitHub Copilot
 wrote .cursor/rules/stela-….mdc         # … for Cursor
@@ -126,6 +127,45 @@ FAIL  pkg:npm/@acme/ui-kit#select-filter  (covers index)
 | **Render** | Guidance is written into `AGENTS.md`, Claude Code rules, Copilot instructions and Cursor rules. No vendor has to adopt anything. |
 | **Checks** | Deterministic rules run through tools you already use, with SARIF output. A dependency can never make Stela execute code. |
 | **Evals** | Evals prove that guidance leads agents to correct code, and catch it when it stops doing so. |
+
+## How agents use it
+
+An agent does not have to run anything to get guidance. Stela works in three layers:
+
+| Layer | Who does it | What happens |
+|---|---|---|
+| **Read** | Nobody: `stela sync` already wrote the files | Each agent loads the files it always loads: `AGENTS.md`, `CLAUDE.md` (which `stela sync` makes import `AGENTS.md`), and the path-scoped rules in `.claude/rules`, `.github/instructions` and `.cursor/rules`, which load only for matching files. |
+| **Ask** | The agent, when it needs to | Conditional guidance shows up as “When …, read …” pointers, and the agent opens the file. It can also run `stela resolve <file> --task <task>` to see exactly what applies. |
+| **Enforce** | Hooks and CI, not the agent’s goodwill | `stela check` runs the checks. As a Claude Code hook, a failure exits with status 2 and the findings go back to the agent. In CI, `stela lock --check` fails when guidance changed without a sync. |
+
+So the only question is when `stela sync` runs. Pick what fits your stack.
+
+After every install (npm, pnpm, yarn):
+
+```json
+{ "scripts": { "postinstall": "stela sync" } }
+```
+
+At the start of every Claude Code session, plus a check after every edit (`.claude/settings.json`):
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "stela sync --quiet" }] }],
+    "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write",
+                      "hooks": [{ "type": "command", "command": "stela check --hook" }] }]
+  }
+}
+```
+
+In CI, for every stack, including Gradle, Maven, Cargo and CMake projects:
+
+```yaml
+- run: stela sync          # on dependency-update PRs, commit the result so reviewers see it
+- run: stela lock --check  # fail if guidance changed without a sync
+```
+
+Commit the generated agent files. `.stela/` holds the copies of on-demand content and is rebuilt by `stela sync`, so cloud agents that start from a fresh clone should run it in their setup step. The hooks are always yours: Stela never installs a hook from a dependency.
 
 ## Try it
 
