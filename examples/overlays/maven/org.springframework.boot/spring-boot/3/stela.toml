@@ -1,0 +1,11 @@
+[stela]
+spec = "0.1"
+describes = "pkg:maven/org.springframework.boot/spring-boot"
+versions = ">=3|<4"
+
+[[inscription]]
+id = "patterns"
+kind = "instructions"
+path = "patterns.md"
+summary = "Spring Boot 3 patterns"
+when.langs = ["java", "kotlin"]

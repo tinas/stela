@@ -1,0 +1,32 @@
+# Workspace stela of a Vue application.
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/ui-app"
+description = "Acme campaign management UI"
+
+[[use]]
+path = "../acme-org-stela"          # in a real repo: git = "https://github.com/acme/org-stela", rev = "v3.1.0"
+
+[[overlay]]
+path = "../overlays"                # community overlays for packages without their own stela
+
+[checks]
+allow = ["semgrep"]                 # checks from dependencies and overlays may only run these tools
+
+[render]
+targets = ["agents-md", "claude", "copilot", "cursor"]
+
+[[inscription]]
+id = "module-architecture"
+kind = "instructions"
+path = "docs/agents/module-architecture.md"
+summary = "Feature module layout under src/modules"
+load = "always"
+when.paths = ["src/modules/**"]
+
+[[inscription]]
+id = "query-conventions"
+kind = "instructions"
+path = "docs/agents/query-conventions.md"
+summary = "How this app wraps TanStack Query"
+when.deps = [{ purl = "pkg:npm/@tanstack/vue-query", scope = "import" }]

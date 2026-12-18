@@ -1,0 +1,12 @@
+[stela]
+spec = "0.1"
+describes = "pkg:npm/ag-grid-enterprise"
+versions = ">=36|<37"
+
+[[inscription]]
+id = "single-entry"
+kind = "instructions"
+path = "single-entry.md"
+summary = "Import AG Grid modules and types only from ag-grid-enterprise"
+load = "always"
+when.imported = true

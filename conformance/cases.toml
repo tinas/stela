@@ -1,0 +1,126 @@
+# Stela conformance cases, spec 0.1.
+#
+# Every resolver must produce these results for the workspaces under examples/.
+# Paths: `workspace` is relative to the repository root, `path` is relative to the workspace.
+#
+# Dynamic cases (SPEC §5.5) give a target. `active` is the exact list of active refs, in order.
+# `excluded` lists refs that must be excluded; the reason text is not normative.
+#
+# Static cases give no target. `expect` maps refs to their projection:
+# "global", "scoped <glob>[,<glob>...]", "conditional" or "excluded".
+
+[[case]]
+name = "Vue component that imports ui-kit and vue-query"
+workspace = "examples/ui-app"
+path = "src/modules/campaigns/campaign-filters.vue"
+task = "feature"
+active = [
+  "pkg:npm/@tanstack/vue-query#query-keys",
+  "pkg:npm/@acme/ui-kit#index",
+  "pkg:npm/@acme/ui-kit#select-items",
+  "pkg:github/acme/org-stela#principles",
+  "pkg:github/acme/org-stela#no-secrets",
+  "pkg:github/acme/ui-app#module-architecture",
+  "pkg:github/acme/ui-app#query-conventions",
+]
+excluded = [
+  "pkg:npm/@tanstack/vue-query#migrate-v4-v5",   # task is not upgrade
+  "pkg:npm/ag-grid-enterprise#single-entry",     # installed, but not imported by this file
+  "pkg:npm/@acme/ui-kit#select-filter",          # evals are never active
+  "pkg:github/acme/org-stela#review",            # task is not review
+]
+
+[[case]]
+name = "TypeScript file outside src/modules that imports AG Grid"
+workspace = "examples/ui-app"
+path = "src/legacy/report-grid.ts"
+active = [
+  "pkg:npm/ag-grid-enterprise#single-entry",
+  "pkg:github/acme/org-stela#principles",
+  "pkg:github/acme/org-stela#no-secrets",
+]
+excluded = [
+  "pkg:npm/@acme/ui-kit#index",                  # lang is ts, not vue
+  "pkg:github/acme/ui-app#module-architecture",  # path outside src/modules/**
+  "pkg:github/acme/ui-app#query-conventions",    # does not import vue-query
+]
+
+[[case]]
+name = "Upgrade task without a target file"
+workspace = "examples/ui-app"
+task = "upgrade"
+active = [
+  "pkg:npm/@tanstack/vue-query#migrate-v4-v5",
+  "pkg:github/acme/org-stela#principles",
+  "pkg:github/acme/org-stela#no-secrets",
+]
+excluded = ["pkg:npm/@tanstack/vue-query#query-keys", "pkg:npm/@acme/ui-kit#index"]
+
+[[case]]
+name = "Spring service class, test task; team guidance overrides the community overlay"
+workspace = "examples/campaign-service"
+path = "src/main/java/com/acme/budget/BudgetService.java"
+task = "test"
+active = [
+  "pkg:github/acme/org-stela#principles",
+  "pkg:github/acme/org-stela#no-secrets",
+  "pkg:github/acme/backend-stela#service-layer",
+  "pkg:github/acme/backend-stela#transactional-private",
+  "pkg:github/acme/backend-stela#integration-test",
+  "pkg:github/acme/campaign-service#budget-domain",
+]
+excluded = [
+  "pkg:maven/org.springframework.boot/spring-boot#patterns",  # overridden by backend-stela#service-layer
+  "pkg:github/acme/backend-stela#migrations",                 # path outside db/migration
+]
+
+[[case]]
+name = "SQL migration: selected by path and lockfile, no imports involved"
+workspace = "examples/campaign-service"
+path = "src/main/resources/db/migration/V42__add_budget_daily_cap.sql"
+active = [
+  "pkg:github/acme/org-stela#principles",
+  "pkg:github/acme/org-stela#no-secrets",
+  "pkg:github/acme/backend-stela#migrations",
+  "pkg:github/acme/campaign-service#budget-domain",
+]
+excluded = [
+  "pkg:github/acme/backend-stela#service-layer",
+  "pkg:maven/org.springframework.boot/spring-boot#patterns",
+]
+
+[[case]]
+name = "C++ file; the Arrow overlay is for a different major version"
+workspace = "examples/report-engine"
+path = "src/aggregate.cpp"
+active = [
+  "pkg:github/acme/org-stela#principles",
+  "pkg:github/acme/org-stela#no-secrets",
+]
+excluded = ["pkg:conan/arrow#memory"]
+
+[[case]]
+name = "ui-app static projection"
+workspace = "examples/ui-app"
+[case.expect]
+"pkg:github/acme/org-stela#principles" = "global"
+"pkg:github/acme/org-stela#no-secrets" = "global"
+"pkg:github/acme/org-stela#review" = "conditional"
+"pkg:npm/@acme/ui-kit#index" = "scoped **/*.vue"
+"pkg:npm/@acme/ui-kit#select-items" = "scoped **/*.vue"
+"pkg:npm/@acme/ui-kit#select-filter" = "excluded"
+"pkg:npm/@tanstack/vue-query#query-keys" = "conditional"
+"pkg:npm/@tanstack/vue-query#migrate-v4-v5" = "conditional"
+"pkg:npm/ag-grid-enterprise#single-entry" = "conditional"
+"pkg:github/acme/ui-app#module-architecture" = "scoped src/modules/**"
+"pkg:github/acme/ui-app#query-conventions" = "conditional"
+
+[[case]]
+name = "campaign-service static projection"
+workspace = "examples/campaign-service"
+[case.expect]
+"pkg:github/acme/backend-stela#service-layer" = "scoped **/*.java,**/*.kt,**/*.kts"
+"pkg:github/acme/backend-stela#migrations" = "scoped **/db/migration/**"
+"pkg:github/acme/backend-stela#integration-test" = "conditional"
+"pkg:maven/org.springframework.boot/spring-boot#patterns" = "excluded"
+"pkg:github/acme/campaign-service#budget-domain" = "global"

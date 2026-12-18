@@ -1,0 +1,10 @@
+{
+  "version": "0.5",
+  "requires": [
+    "fmt/11.0.2#7d8a1b2c3e4f5a6b7c8d9e0f1a2b3c4d%1726000000.0",
+    "arrow/17.0.0#0f1e2d3c4b5a69788796a5b4c3d2e1f0%1726000000.0"
+  ],
+  "build_requires": [],
+  "python_requires": [],
+  "config_requires": []
+}

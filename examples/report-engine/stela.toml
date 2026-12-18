@@ -1,0 +1,9 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/report-engine"
+
+[[use]]
+path = "../acme-org-stela"
+
+[[overlay]]
+path = "../overlays"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Run the reference resolver from a checkout, without installing it.
+here="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHONPATH="$here/impl/python/src${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m stelaproto "$@"

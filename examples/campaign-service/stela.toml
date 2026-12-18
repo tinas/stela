@@ -1,0 +1,26 @@
+# Workspace stela of a Spring Boot service.
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/campaign-service"
+
+[[use]]
+path = "../acme-org-stela"
+
+[[use]]
+path = "../acme-backend-stela"      # listed later, so it takes precedence over the org stela
+
+[[overlay]]
+path = "../overlays"
+
+[checks]
+allow = ["semgrep"]
+
+[render]
+targets = ["agents-md", "claude", "copilot", "cursor"]
+
+[[inscription]]
+id = "budget-domain"
+kind = "instructions"
+path = "docs/agents/budget-domain.md"
+summary = "Budget domain vocabulary"
+load = "always"

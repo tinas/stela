@@ -1,0 +1,166 @@
+"""Command line interface: `stela resolve | facts | sync | lock | check | eval | validate`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .core import StelaError, load_stela, short_name
+from .facts import target_facts
+from .render import sync
+from .resolve import load_workspace, render_lock, resolve
+from .run import run_checks, run_evals
+
+
+def _root(args) -> Path:
+    return Path(args.root).resolve()
+
+
+def cmd_facts(args) -> int:
+    ws = load_workspace(_root(args))
+    f = target_facts(ws.root, ws.deps, args.path, args.task)
+    data = {"root": str(ws.root), "path": f.path, "langs": sorted(f.langs), "task": f.task,
+            "imports": sorted(f.imports),
+            "deps": {p: {"version": d.version, "origin": d.origin} for p, d in sorted(ws.deps.items())}}
+    print(json.dumps(data, indent=2))
+    return 0
+
+
+def cmd_resolve(args) -> int:
+    ws = load_workspace(_root(args))
+    facts = target_facts(ws.root, ws.deps, args.path, args.task)
+    res = resolve(ws, facts)
+    active, excluded = res.by_status("active"), res.by_status("excluded")
+    if args.json:
+        print(json.dumps({
+            "target": {"path": facts.path, "langs": sorted(facts.langs), "task": facts.task,
+                       "imports": sorted(facts.imports)},
+            "active": [{"ref": d.ins.ref, "kind": d.ins.kind, "load": d.ins.load, "source": d.ins.stela.source,
+                        "reason": d.reason} for d in active],
+            "excluded": [{"ref": d.ins.ref, "reason": d.reason} for d in excluded],
+            "errors": res.errors, "warnings": res.warnings}, indent=2))
+        return 1 if res.errors else 0
+    imports = ", ".join(f"{short_name(p)} {ws.deps[p].version}" for p in sorted(facts.imports)) or "none"
+    print(f"target   {facts.path or '(none)'}  [{', '.join(sorted(facts.langs)) or '-'}]  task: {facts.task or '-'}")
+    print(f"imports  {imports}")
+    print(f"\nactive ({len(active)}), general → specific")
+    width = max((len(d.ins.ref) for d in active + excluded), default=0)
+    for d in active:
+        mode = "check" if d.ins.kind == "check" else d.ins.load
+        print(f"  ● {d.ins.ref:<{width}}  {d.ins.stela.source:<10} {mode:<9}  {d.reason}")
+    if excluded:
+        print(f"\nexcluded ({len(excluded)})")
+        for d in excluded:
+            print(f"  ○ {d.ins.ref:<{width}}  {d.reason}")
+    for w in res.warnings:
+        print(f"warning: {w}", file=sys.stderr)
+    for e in res.errors:
+        print(f"error: {e}", file=sys.stderr)
+    return 1 if res.errors else 0
+
+
+def cmd_sync(args) -> int:
+    ws = load_workspace(_root(args))
+    for w in ws.warnings:
+        print(f"warning: {w}", file=sys.stderr)
+    for path in sync(ws, args.target or None):
+        print(f"wrote {path}")
+    return 0
+
+
+def cmd_lock(args) -> int:
+    ws = load_workspace(_root(args))
+    text = render_lock(ws)
+    lock = ws.root / "stela.lock"
+    if args.check:
+        if not lock.is_file() or lock.read_text(encoding="utf-8") != text:
+            print("stela.lock is out of date; run `stela sync`", file=sys.stderr)
+            return 1
+        print("stela.lock is up to date")
+        return 0
+    lock.write_text(text, encoding="utf-8")
+    print("wrote stela.lock")
+    return 0
+
+
+def cmd_check(args) -> int:
+    ws = load_workspace(_root(args))
+    results = run_checks(ws, args.files)
+    if not results:
+        print("no active checks for these files")
+    for r in results:
+        mark = {"passed": "✓", "failed": "✗", "skipped": "–"}[r.status]
+        print(f"{mark} {r.ins.title} ({r.ins.ref}) {r.status}: {r.detail}")
+        for f in r.findings:
+            print(f"    {f}")
+    return 1 if any(r.status == "failed" for r in results) else 0
+
+
+def cmd_eval(args) -> int:
+    ws = load_workspace(_root(args))
+    results = run_evals(ws, args.agent, args.only, args.keep)
+    if not results:
+        print("no evals found")
+    for r in results:
+        print(f"{'PASS' if r.passed else 'FAIL'}  {r.ins.ref}  (covers {', '.join(r.ins.covers)})")
+        for line in r.lines:
+            print(f"      {line}")
+        if r.workdir:
+            print(f"      kept {r.workdir}")
+    return 0 if results and all(r.passed for r in results) else 1
+
+
+def cmd_validate(args) -> int:
+    path = Path(args.path)
+    manifest = path / "stela.toml" if path.is_dir() else path
+    s = load_stela(manifest, args.source)
+    for w in s.warnings:
+        print(f"warning: {w}", file=sys.stderr)
+    kinds = ", ".join(sorted({i.kind for i in s.inscriptions})) or "none"
+    print(f"ok  {s.id}  {len(s.inscriptions)} inscription(s): {kinds}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="stela", description="Reference resolver for the Stela protocol.")
+    p.add_argument("--version", action="version", version=f"stela {__version__} (spec 0.1)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add(name: str, fn, help_: str):
+        sp = sub.add_parser(name, help=help_)
+        sp.add_argument("--root", default=".", help="workspace root (default: current directory)")
+        sp.set_defaults(fn=fn)
+        return sp
+
+    sp = add("resolve", cmd_resolve, "show which inscriptions apply to a file and/or task, and why")
+    sp.add_argument("path", nargs="?")
+    sp.add_argument("--task")
+    sp.add_argument("--json", action="store_true")
+    sp = add("facts", cmd_facts, "print the facts the resolver sees")
+    sp.add_argument("path", nargs="?")
+    sp.add_argument("--task")
+    sp = add("sync", cmd_sync, "materialize stelae, render agent files and write stela.lock")
+    sp.add_argument("--target", action="append", choices=["agents-md", "claude", "copilot", "cursor"])
+    sp = add("lock", cmd_lock, "write stela.lock, or verify it with --check")
+    sp.add_argument("--check", action="store_true")
+    sp = add("check", cmd_check, "run the active checks for the given files")
+    sp.add_argument("files", nargs="+")
+    sp = add("eval", cmd_eval, "run evals with an agent command")
+    sp.add_argument("--agent", required=True,
+                    help="command run in the eval workspace; {prompt}, {prompt_file} and {workdir} are expanded")
+    sp.add_argument("--only", help="a stela id or inscription ref")
+    sp.add_argument("--keep", action="store_true", help="keep eval workspaces")
+    sp = sub.add_parser("validate", help="validate one stela.toml")
+    sp.add_argument("path")
+    sp.add_argument("--source", default="dependency", choices=["workspace", "use", "dependency", "overlay"])
+    sp.set_defaults(fn=cmd_validate)
+
+    args = p.parse_args(argv)
+    try:
+        return args.fn(args)
+    except StelaError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2

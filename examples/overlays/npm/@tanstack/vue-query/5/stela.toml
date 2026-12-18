@@ -1,0 +1,19 @@
+[stela]
+spec = "0.1"
+describes = "pkg:npm/@tanstack/vue-query"
+versions = ">=5|<6"
+description = "Community guidance for TanStack Query for Vue, 5.x"
+
+[[inscription]]
+id = "query-keys"
+kind = "instructions"
+path = "query-keys.md"
+summary = "Query keys, invalidation and the v5 object syntax"
+when.imported = true
+
+[[inscription]]
+id = "migrate-v4-v5"
+kind = "skill"
+path = "skills/migrate-v4-v5"
+summary = "Upgrade code from v4 to v5"
+when.tasks = ["upgrade"]

@@ -1,0 +1,8 @@
+rules:
+  - id: transactional-on-private-method
+    languages: [java]
+    severity: ERROR
+    message: "@Transactional has no effect on private methods (Spring proxies). Move it to a public service method."
+    pattern: |
+      @Transactional
+      private $RET $METHOD(...) { ... }

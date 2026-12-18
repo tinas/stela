@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tinas/stela/blob/main/schema/stela.schema.json",
+  "title": "stela.toml",
+  "description": "Stela manifest, spec 0.1. TOML editors such as Taplo and Tombi can validate stela.toml against this schema.",
+  "type": "object",
+  "required": ["stela"],
+  "additionalProperties": false,
+  "properties": {
+    "stela": {
+      "type": "object",
+      "required": ["spec"],
+      "additionalProperties": false,
+      "properties": {
+        "spec": { "const": "0.1" },
+        "id": { "$ref": "#/$defs/purl" },
+        "version": { "type": "string" },
+        "description": { "type": "string" },
+        "describes": { "$ref": "#/$defs/purl" },
+        "versions": { "$ref": "#/$defs/vers" }
+      },
+      "anyOf": [{ "required": ["id"] }, { "required": ["describes"] }]
+    },
+    "use": { "type": "array", "items": { "$ref": "#/$defs/location" } },
+    "overlay": { "type": "array", "items": { "$ref": "#/$defs/location" } },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": { "type": "array", "items": { "type": "string", "pattern": "^[^/\\\\]+$" } }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": { "enum": ["agents-md", "claude", "copilot", "cursor"] }
+        }
+      }
+    },
+    "inscription": { "type": "array", "items": { "$ref": "#/$defs/inscription" } }
+  },
+  "$defs": {
+    "purl": { "type": "string", "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/[^@#?]+$" },
+    "vers": { "type": "string", "pattern": "^(\\*|((=|!=|<|<=|>|>=)?[^|<>=!]+)(\\|(=|!=|<|<=|>|>=)?[^|<>=!]+)*)$" },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "git": { "type": "string" },
+        "rev": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["path"], "not": { "required": ["git"] } },
+        { "required": ["git", "rev"], "not": { "required": ["path"] } }
+      ]
+    },
+    "dep": {
+      "oneOf": [
+        { "$ref": "#/$defs/purl" },
+        {
+          "type": "object",
+          "required": ["purl"],
+          "additionalProperties": false,
+          "properties": {
+            "purl": { "$ref": "#/$defs/purl" },
+            "versions": { "$ref": "#/$defs/vers" },
+            "scope": { "enum": ["workspace", "import"] }
+          }
+        }
+      ]
+    },
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": { "type": "array", "items": { "type": "string" } },
+        "langs": { "type": "array", "items": { "type": "string" } },
+        "tasks": { "type": "array", "items": { "type": "string" } },
+        "deps": { "type": "array", "items": { "$ref": "#/$defs/dep" } },
+        "imported": { "type": "boolean" }
+      }
+    },
+    "inscription": {
+      "type": "object",
+      "required": ["id", "kind", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "kind": {
+          "anyOf": [
+            { "enum": ["instructions", "skill", "check", "eval"] },
+            { "type": "string", "pattern": "\\." }
+          ]
+        },
+        "path": { "type": "string" },
+        "summary": { "type": "string" },
+        "load": { "enum": ["always", "on-demand"] },
+        "tokens": { "type": "integer", "minimum": 0 },
+        "locked": { "type": "boolean" },
+        "overrides": { "type": "array", "items": { "type": "string", "pattern": "^pkg:.+#[a-z0-9][a-z0-9-]*$" } },
+        "when": { "$ref": "#/$defs/when" },
+        "tool": { "type": "string", "pattern": "^[^/\\\\]+$" },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "covers": { "type": "array", "items": { "type": "string" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "check" } } }, "then": { "required": ["tool"] } },
+        { "if": { "properties": { "kind": { "const": "eval" } } }, "then": { "required": ["covers"] } }
+      ]
+    }
+  }
+}
