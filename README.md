@@ -139,6 +139,7 @@ The reference resolver needs Python 3.11 or newer and nothing else.
 
 ## Documents
 
+- [PHILOSOPHY.md](PHILOSOPHY.md): the six ideas Stela is built on
 - [SPEC.md](SPEC.md): the protocol, draft 0.1
 - [DECISIONS.md](DECISIONS.md): every design decision and why it was made
 - [ROADMAP.md](ROADMAP.md): what comes next
