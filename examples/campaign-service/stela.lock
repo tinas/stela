@@ -13,7 +13,7 @@ id = "pkg:github/acme/org-stela"
 version = "3.1.0"
 source = "use"
 origin = "../acme-org-stela"
-digest = "sha256:317e7ebf52ce9eb0dcceff97a676868f4cd8d9e8b5fea708b5bf7748beea68f5"
+digest = "sha256:d73d1de6cbf4bd6893abbda7576ce85458a079921b59a001a706b4cba64a1b07"
 inscriptions = ["principles", "no-secrets", "review"]
 
 [[stela]]
@@ -21,7 +21,7 @@ id = "pkg:github/acme/backend-stela"
 version = "2.3.0"
 source = "use"
 origin = "../acme-backend-stela"
-digest = "sha256:6e6225167081ae41993f0947c9111306dfbc281f76aec6e8ff28635ee4703015"
+digest = "sha256:d47887983e854b74b50022aa088dbc99ab14d2efdc64b357a3dec5263b0f7942"
 inscriptions = ["service-layer", "migrations", "transactional-private", "integration-test"]
 
 [[stela]]

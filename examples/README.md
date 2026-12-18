@@ -17,6 +17,8 @@ examples/
 
 The packages under `ui-app/node_modules` are committed as fixtures. In a real project they would come from `npm install`.
 
+**Read this before the rest.** To keep the example in one place, every “repository” here is a folder, and they point to each other with `path = "../acme-org-stela"`. In a real setup, `acme-org-stela`, `acme-backend-stela` and `overlays` are each their own git repository, referenced with `git = "https://…"` and a tagged `rev`. [docs/getting-started.md](../docs/getting-started.md) shows that setup step by step.
+
 ## 1. One protocol, four languages
 
 The same org stela reaches every repository. Everything else is selected by facts about the file.
@@ -123,23 +125,38 @@ FAIL  pkg:npm/@acme/ui-kit#select-filter  (covers index)
 
 ## 5. Checks
 
+With [Semgrep](https://semgrep.dev) installed, the checks run for real. The component in the app passes:
+
 ```console
 $ bin/stela check --root examples/ui-app src/modules/campaigns/campaign-filters.vue
-– AcSelect takes :items, not :options (pkg:npm/@acme/ui-kit#select-items) skipped: `semgrep` is not installed
-– No credentials in source (pkg:github/acme/org-stela#no-secrets) skipped: `semgrep` is not installed
+✓ AcSelect takes :items, not :options (pkg:npm/@acme/ui-kit#select-items) passed: 0 finding(s)
+✓ No credentials in source (pkg:github/acme/org-stela#no-secrets) passed: 0 finding(s)
 ```
 
-With [Semgrep](https://semgrep.dev) installed, both checks run and report SARIF findings. The ui-kit check runs only because `ui-app/stela.toml` lists `semgrep` under `[checks] allow`. Without that line, a dependency's check is reported as skipped. The org check is `locked`: no repository can override it.
+A file that still uses the 1.x prop and contains a key fails both checks:
+
+```console
+$ bin/stela check --root examples/ui-app src/modules/campaigns/old-filter.vue
+✗ AcSelect takes :items, not :options (pkg:npm/@acme/ui-kit#select-items) failed: 1 finding(s)
+    error: src/modules/campaigns/old-filter.vue:5 AcSelect takes :items in @acme/ui-kit 2.0; the options prop was removed.
+✗ No credentials in source (pkg:github/acme/org-stela#no-secrets) failed: 1 finding(s)
+    error: src/modules/campaigns/old-filter.vue:2 Possible AWS access key ID committed to source. Use the secret store instead.
+```
+
+The ui-kit check runs only because `ui-app/stela.toml` lists `semgrep` under `[checks] allow`. Without that line, a dependency's check is reported as skipped. The org check is `locked`: no repository can override it. Without Semgrep installed, both checks are reported as skipped, never as passed.
 
 ## 6. Wiring it into the app
 
-[ui-app/package.json](ui-app/package.json) runs `stela sync` after every install, and [ui-app/.claude/settings.json](ui-app/.claude/settings.json) adds two Claude Code hooks: `stela sync --quiet` at session start, and `stela check --hook` after every edit. When a check fails, the hook exits with status 2 and Claude Code shows the findings to the agent:
+`ui-app` treats Stela like a package manager. `stela.toml`, `stela.lock` and the generated agent files are committed; `.stela/` is not, just like `node_modules`. [ui-app/package.json](ui-app/package.json) runs `stela sync` after every `npm install`, so the linked guidance is always there, and does nothing on machines without Stela. CI runs `stela sync --frozen`, which fails when `stela.lock` is stale.
+
+[ui-app/.claude/settings.json](ui-app/.claude/settings.json) adds two Claude Code hooks: `stela sync --quiet` at session start, and `stela check --hook` after every edit. When a check fails, the hook exits with status 2 and Claude Code shows the findings to the agent:
 
 ```console
-$ echo '{"tool_name":"Edit","tool_input":{"file_path":"src/modules/campaigns/campaign-filters.vue"}}' | stela check --hook
+$ echo '{"tool_name":"Edit","tool_input":{"file_path":"src/modules/campaigns/old-filter.vue"}}' | stela check --hook
 stela check failed: AcSelect takes :items, not :options (pkg:npm/@acme/ui-kit#select-items)
-  error: src/modules/campaigns/campaign-filters.vue:14 AcSelect takes :items in 2.0
+  error: src/modules/campaigns/old-filter.vue:5 AcSelect takes :items in @acme/ui-kit 2.0; the options prop was removed.
+stela check failed: No credentials in source (pkg:github/acme/org-stela#no-secrets)
+  error: src/modules/campaigns/old-filter.vue:2 Possible AWS access key ID committed to source. Use the secret store instead.
 ```
 
-(That output used a stand-in for Semgrep that always reports a finding.)
-
+(`old-filter.vue` is not committed; create it to try this. These outputs are from Semgrep 1.190.0.)

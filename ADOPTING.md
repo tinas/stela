@@ -37,8 +37,9 @@ A backend, data or QA team publishes its conventions the same way as the organiz
 
 ## 5. Wire it into the workflow
 
-- Run `stela sync` in the development setup, or in CI with the results committed.
-- Run `stela lock --check` in CI, so guidance changes cannot slip in unreviewed.
+- Commit `stela.toml`, `stela.lock` and the generated agent files. Leave `.stela/` out of git, like `node_modules`.
+- Run `stela sync` wherever dependencies get installed: a postinstall script, a Claude Code session hook, a cloud agent's setup step.
+- Run `stela sync --frozen` in CI, so guidance changes cannot slip in unreviewed.
 - Run `stela check` on changed files, next to the existing linters.
 
 ## 6. Give evals an owner

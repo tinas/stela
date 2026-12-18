@@ -19,7 +19,7 @@ kind = "check"
 path = "checks/no-secrets.yml"
 summary = "No credentials in source"
 tool = "semgrep"
-args = ["scan", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 locked = true
 
 [[inscription]]

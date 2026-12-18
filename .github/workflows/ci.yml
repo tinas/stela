@@ -25,3 +25,14 @@ jobs:
           done
       - name: Evals pass with the example agent
         run: bin/stela eval --root examples/ui-app --agent "python3 $PWD/examples/agents/naive-agent.py"
+      - name: Example checks pass with real Semgrep, and catch a broken file
+        run: |
+          pip install semgrep
+          bin/stela check --root examples/ui-app src/modules/campaigns/campaign-filters.vue
+          bin/stela check --root examples/campaign-service src/main/java/com/acme/budget/BudgetService.java
+          printf '<AcSelect v-model="s" :options="c" />\n' > examples/ui-app/src/broken.vue
+          if bin/stela check --root examples/ui-app src/broken.vue; then echo "expected a failure"; exit 1; fi
+      - name: Generated files are up to date
+        run: |
+          for ws in examples/ui-app examples/campaign-service examples/report-engine; do bin/stela sync --frozen --quiet --root "$ws"; done
+          git diff --exit-code -- examples

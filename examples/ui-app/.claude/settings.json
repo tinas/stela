@@ -1,12 +1,18 @@
 {
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "stela sync --quiet" }] }
+      {
+        "hooks": [
+          { "type": "command", "command": "if command -v stela >/dev/null; then stela sync --quiet; fi" }
+        ]
+      }
     ],
     "PostToolUse": [
       {
         "matcher": "Edit|MultiEdit|Write",
-        "hooks": [{ "type": "command", "command": "stela check --hook" }]
+        "hooks": [
+          { "type": "command", "command": "if command -v stela >/dev/null; then stela check --hook; fi" }
+        ]
       }
     ]
   }

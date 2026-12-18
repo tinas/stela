@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -295,6 +296,64 @@ class Rendering(TempDir):
         sync(load_workspace(app))
         self.assertEqual((app / "CLAUDE.md").read_text(), "# App\n\nRead @AGENTS.md first.\n")
 
+    def test_lock_pins_git_sources(self):
+        git = lambda *a, cwd: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
+                                             cwd=cwd, check=True, capture_output=True)
+        org = self.tmp / "org-stela"
+        write(org, {"stela.toml": """
+            [stela]
+            spec = "0.1"
+            id = "pkg:github/acme/org-stela"
+            [[inscription]]
+            id = "principles"
+            kind = "instructions"
+            path = "principles.md"
+            load = "always"
+        """, "principles.md": "- Prove it works.\n"})
+        git("init", "-q", "-b", "main", cwd=org)
+        git("add", "-A", cwd=org)
+        git("commit", "-qm", "v1", cwd=org)
+        git("tag", "v1.0.0", cwd=org)
+        app = self.tmp / "app"
+        manifest = f'[stela]\nspec = "0.1"\nid = "pkg:github/acme/app"\n[[use]]\ngit = "file://{org}"\nrev = "%s"\n'
+        write(app, {"stela.toml": manifest % "v1.0.0"})
+        agents = lambda: (app / "AGENTS.md").read_text()
+
+        sync(load_workspace(app))
+        lock = (app / "stela.lock").read_text()
+        self.assertRegex(lock, r'\nrev = "v1.0.0"\ncommit = "[0-9a-f]{40}"')
+        self.assertEqual((app / ".stela/.gitignore").read_text().splitlines()[-1], "*")
+
+        # Someone moves the v1.0.0 tag. The lock keeps us on the commit we reviewed.
+        (org / "principles.md").write_text("- Prove it works.\n- Moved tag.\n")
+        git("commit", "-qam", "moved", cwd=org)
+        git("tag", "-f", "v1.0.0", cwd=org)
+        sync(load_workspace(app))
+        self.assertNotIn("Moved tag", agents())
+        self.assertEqual((app / "stela.lock").read_text(), lock)
+        sync(load_workspace(app), frozen=True)  # nothing changed: frozen passes
+
+        # `stela update` re-resolves the tag on purpose, and the lock records the new commit.
+        sync(load_workspace(app, update=True))
+        self.assertIn("Moved tag", agents())
+        self.assertNotEqual((app / "stela.lock").read_text(), lock)
+
+        # Changing rev in stela.toml re-resolves too; --frozen refuses until the lock is updated.
+        git("tag", "v1.1.0", cwd=org)
+        (app / "stela.toml").write_text(manifest % "v1.1.0")
+        with self.assertRaises(StelaError):
+            sync(load_workspace(app), frozen=True)
+        sync(load_workspace(app))
+        self.assertIn('rev = "v1.1.0"', (app / "stela.lock").read_text())
+
+    def test_vendor_mode_keeps_copies_committable(self):
+        write(self.tmp, {"stela.toml": MANIFEST + "[render]\nvendor = true\n"})
+        sync(load_workspace(self.tmp))
+        self.assertEqual((self.tmp / ".stela/.gitignore").read_text().splitlines()[-1], "cache/")
+        (self.tmp / "stela.lock").unlink()
+        with self.assertRaises(StelaError):  # --frozen needs a committed stela.lock
+            sync(load_workspace(self.tmp), frozen=True)
+
     def test_lock_changes_when_guidance_changes(self):
         ex = copy_examples(self.tmp)
         app = ex / "ui-app"
@@ -339,7 +398,9 @@ class Running(TempDir):
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         fake = bin_dir / "semgrep"
-        sarif = {"runs": [{"results": [{"level": "error", "message": {"text": "AcSelect takes :items"}}]}]}
+        # Semgrep's shape: the level lives on the rule, not on the result.
+        sarif = {"runs": [{"tool": {"driver": {"rules": [{"id": "acselect", "defaultConfiguration": {"level": "error"}}]}},
+                           "results": [{"ruleId": "acselect", "message": {"text": "AcSelect takes :items"}}]}]}
         fake.write_text(f"#!/bin/sh\ncat <<'EOF'\n{json.dumps(sarif)}\nEOF\n")
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         target = app / "src/modules/campaigns/campaign-filters.vue"

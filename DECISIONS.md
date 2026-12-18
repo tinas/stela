@@ -84,9 +84,17 @@ Format: each entry states the decision, the reasons, and the alternatives that w
 
 ## D13. Agents read; hooks and CI run
 
-**Decision.** Agents consume Stela only through files they already load. Running `stela` is the job of install scripts, session hooks and CI, which the workspace owner configures. The resolver makes each of these one line: `stela sync --quiet` for a session-start hook, `stela check --hook` for an after-edit hook, and `stela lock --check` for CI. `stela sync` also makes `CLAUDE.md` import `AGENTS.md`, because Claude Code reads guidance through `CLAUDE.md`.
+**Decision.** Agents consume Stela only through files they already load. Running `stela` is the job of install scripts, session hooks and CI, which the workspace owner configures. The resolver makes each of these one line: `stela sync --quiet` for a session-start hook, `stela check --hook` for an after-edit hook, and `stela sync --frozen` for CI. `stela sync` also makes `CLAUDE.md` import `AGENTS.md`, because Claude Code reads guidance through `CLAUDE.md`.
 
 **Why.** An instruction to an agent ("run this tool before you edit") is a soft guarantee: agents skip it, and it costs tokens on every task. Whatever must happen is wired to hooks and CI, where it runs every time. Reading generated files needs no cooperation at all. Hooks come only from the workspace owner, never from a dependency (D7).
 
 **Considered.** Asking agents to call `stela resolve` before every edit (unreliable and slow). An MCP server the agent queries live, which is planned for 0.2 as an addition, not as the only way in.
+
+## D14. `.stela/` is like `node_modules`; the lock pins
+
+**Decision.** `.stela/` holds the materialized copies of other stelae and is not committed by default. `stela.lock` is committed and is an input: `stela sync` stays on the locked commit of each git source until `rev` changes or `stela update` runs, and `stela sync --frozen` fails in CI when the lock is stale. The generated agent files are committed; they reference `.stela/` the way code references installed packages. A workspace can set `[render] vendor = true` to commit `.stela/` as well.
+
+**Why.** This is the model every package manager already teaches: `package.json`, `pnpm-lock.yaml` and `node_modules` map to `stela.toml`, `stela.lock` and `.stela/`. With the lock as an input, a moved tag or changed content cannot silently change what agents read; it shows up as a lock change in review. Always-on guidance is inlined in committed files, so it reaches agents from a plain clone. Linked guidance needs a sync, which runs like an install: from a postinstall script, a session-start hook, a cloud agent's setup step, or by hand.
+
+**Considered.** Committing `.stela/` by default, as Go's `vendor/` and Yarn's Zero-Installs do. It removes the install step, but it puts copies of every library's guidance into each repository, and it made the lock look redundant. It stays available as the `vendor` option.
 

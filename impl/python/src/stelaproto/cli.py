@@ -63,10 +63,10 @@ def cmd_resolve(args) -> int:
 
 
 def cmd_sync(args) -> int:
-    ws = load_workspace(_root(args))
+    ws = load_workspace(_root(args), update=getattr(args, "update", False))
     for w in ws.warnings:
         print(f"warning: {w}", file=sys.stderr)
-    written = sync(ws, args.target or None)
+    written = sync(ws, args.target or None, frozen=getattr(args, "frozen", False))
     if not args.quiet:
         for path in written:
             print(f"wrote {path}")
@@ -175,6 +175,12 @@ def main(argv: list[str] | None = None) -> int:
     sp = add("sync", cmd_sync, "materialize stelae, render agent files and write stela.lock")
     sp.add_argument("--target", action="append", choices=["agents-md", "claude", "copilot", "cursor"])
     sp.add_argument("--quiet", action="store_true", help="print nothing (for session-start hooks)")
+    sp.add_argument("--frozen", action="store_true",
+                    help="fail instead of changing stela.lock (for CI); still writes the agent files")
+    sp = add("update", cmd_sync, "re-resolve git sources to what their rev names now, then sync")
+    sp.add_argument("--target", action="append", choices=["agents-md", "claude", "copilot", "cursor"])
+    sp.add_argument("--quiet", action="store_true")
+    sp.set_defaults(update=True)
     sp = add("lock", cmd_lock, "write stela.lock, or verify it with --check")
     sp.add_argument("--check", action="store_true")
     sp = add("check", cmd_check, "run the active checks for the given files")

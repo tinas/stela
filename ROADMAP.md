@@ -21,7 +21,7 @@ Stela is built in the open. This roadmap changes as we learn; the reasons for ch
 - [ ] Transitive `[[use]]` with cycle detection
 - [ ] PyPI ecosystem binding (where a wheel ships its stela)
 - [ ] Adapters that read existing formats as stelae: TanStack Intent skills, Dart package skills, Next.js bundled docs
-- [ ] GitHub Action: `stela sync` plus `stela lock --check`, and a guidance diff comment on dependency update pull requests
+- [ ] GitHub Action: `stela sync --frozen`, and a guidance diff comment on dependency update pull requests
 
 ## 0.3: Trust at scale
 

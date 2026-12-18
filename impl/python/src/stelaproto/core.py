@@ -286,6 +286,8 @@ class Stela:
     overlays: list[dict] = field(default_factory=list)
     checks_allow: list[str] = field(default_factory=list)
     render_targets: list[str] = field(default_factory=lambda: ["agents-md"])
+    render_vendor: bool = False
+    git: dict = field(default_factory=dict)  # {"git": url, "rev": requested, "commit": resolved} when fetched with git
     inscriptions: list[Inscription] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     origin: str = ""
@@ -383,6 +385,10 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
 
     s.uses, s.overlays = locations("use"), locations("overlay")
     s.checks_allow = _strs((data.get("checks") or {}).get("allow"), f"{where} [checks].allow")
+    vendor = (data.get("render") or {}).get("vendor", False)
+    if not isinstance(vendor, bool):
+        raise StelaError(f"{where}: [render].vendor must be true or false")
+    s.render_vendor = vendor
     targets = (data.get("render") or {}).get("targets")
     if targets is not None:
         targets = _strs(targets, f"{where} [render].targets")

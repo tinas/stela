@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,6 +34,10 @@ class Workspace:
     def checks_allow(self) -> list[str]:
         return self.stela.checks_allow if self.stela else []
 
+    @property
+    def vendor(self) -> bool:
+        return bool(self.stela and self.stela.render_vendor)
+
 
 @dataclass
 class Decision:
@@ -55,27 +60,66 @@ class Resolution:
 
 # ------------------------------------------------------------------ discovery
 
-def _git_location(root: Path, url: str, rev: str, fetch: bool) -> tuple[Path, str]:
-    key = hashlib.sha256(f"{url}@{rev}".encode()).hexdigest()[:16]
-    dest = root / ".stela" / "cache" / "git" / key
+def _git(*args: str, check: bool = False) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=check)
+
+
+def _git_location(root: Path, url: str, rev: str, fetch: bool, pinned: str | None) -> tuple[Path, str]:
+    """Check out a git source in .stela/cache: the commit pinned in stela.lock, or else what `rev` names now."""
+    dest = root / ".stela" / "cache" / "git" / hashlib.sha256(url.encode()).hexdigest()[:16]
+    fresh = False
     if not (dest / ".git").is_dir():
         if not fetch:
-            raise StelaError(f"{url}@{rev} is not fetched yet; run `stela sync`")
+            raise StelaError(f"{url} is not fetched yet; run `stela sync`")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--quiet", url, str(dest)], check=True)
-        subprocess.run(["git", "-C", str(dest), "checkout", "--quiet", rev], check=True)
-    commit = subprocess.run(["git", "-C", str(dest), "rev-parse", "HEAD"], capture_output=True, text=True,
-                            check=True).stdout.strip()
-    return dest, f"{url}@{commit}"
+        ignore = root / ".stela" / ".gitignore"
+        if not ignore.exists():  # keep the cache out of git even if this sync fails before rendering
+            ignore.write_text("*\n")
+        r = _git("clone", "--quiet", "--no-checkout", url, str(dest))
+        if r.returncode:
+            raise StelaError(f"cannot clone {url}: {r.stderr.strip()}")
+        fresh = True
+
+    def resolve(ref: str) -> str | None:
+        r = _git("-C", str(dest), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    if pinned:
+        commit = resolve(pinned)
+        if not commit and fetch:
+            _git("-C", str(dest), "fetch", "--quiet", "--tags", "--force", "origin")
+            commit = resolve(pinned)
+        if not commit:
+            raise StelaError(f"{url}: the commit {pinned[:12]} locked in stela.lock is gone; run `stela update`")
+    else:
+        if fetch and not fresh:
+            _git("-C", str(dest), "fetch", "--quiet", "--tags", "--force", "origin")
+        commit = next(filter(None, (resolve(ref) for ref in (f"refs/tags/{rev}", f"refs/remotes/origin/{rev}", rev))), None)
+        if not commit:
+            raise StelaError(f"{url}: no tag, branch or commit named {rev!r}")
+    _git("-C", str(dest), "checkout", "--quiet", "--force", commit, check=True)
+    return dest, commit
 
 
-def _locate(root: Path, loc: dict, fetch: bool) -> tuple[Path, str]:
+def read_pins(root: Path) -> dict[str, tuple[str, str]]:
+    """git url -> (requested rev, locked commit), from an existing stela.lock."""
+    try:
+        data = tomllib.loads((root / "stela.lock").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    return {e["git"]: (e.get("rev", ""), e["commit"]) for e in data.get("stela", []) if "git" in e and "commit" in e}
+
+
+def _locate(root: Path, loc: dict, fetch: bool, pins: dict[str, tuple[str, str]]) -> tuple[Path, str, dict]:
     if "git" in loc:
-        return _git_location(root, loc["git"], loc["rev"], fetch)
+        url, rev = loc["git"], loc["rev"]
+        pin = pins.get(url)
+        d, commit = _git_location(root, url, rev, fetch, pin[1] if pin and pin[0] == rev else None)
+        return d, f"{url}@{commit}", {"git": url, "rev": rev, "commit": commit}
     d = (root / loc["path"]).resolve()
     if not (d / "stela.toml").is_file() and not d.is_dir():
         raise StelaError(f"{loc['path']}: no such directory")
-    return d, loc["path"]
+    return d, loc["path"], {}
 
 
 def _nested_manifests(root: Path):
@@ -85,8 +129,10 @@ def _nested_manifests(root: Path):
             yield path, rel
 
 
-def load_workspace(root: Path, fetch: bool = True) -> Workspace:
+def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Workspace:
+    """Discover every stela. Git sources stay on the commits in stela.lock unless `update` is true."""
     root = Path(root).resolve()
+    pins = {} if update else read_pins(root)
     deps = workspace_deps(root)
     stelae: list[Stela] = []
     warnings: list[str] = []
@@ -109,8 +155,9 @@ def load_workspace(root: Path, fetch: bool = True) -> Workspace:
 
     if ws_stela:
         for i, loc in enumerate(ws_stela.uses):
-            d, origin = _locate(root, loc, fetch)
+            d, origin, git = _locate(root, loc, fetch, pins)
             s = add(load_stela(d / "stela.toml", "use"), RANK["use"] + i, origin)
+            s.git = git
             if s.uses or s.overlays:
                 warnings.append(f"{origin}: [[use]] and [[overlay]] inside a used stela are ignored in 0.1")
 
@@ -130,7 +177,7 @@ def load_workspace(root: Path, fetch: bool = True) -> Workspace:
 
     if ws_stela:
         for loc in ws_stela.overlays:
-            d, origin = _locate(root, loc, fetch)
+            d, origin, git = _locate(root, loc, fetch, pins)
             claimed: set[str] = set()
             for path in sorted(d.rglob("stela.toml")):
                 s = load_stela(path, "overlay")
@@ -148,6 +195,7 @@ def load_workspace(root: Path, fetch: bool = True) -> Workspace:
                     continue
                 claimed.add(s.describes)
                 add(s, RANK["overlay"], f"{origin}/{path.parent.relative_to(d).as_posix()}")
+                s.git = git
 
     stelae.sort(key=lambda s: (s.rank, s.order))
     return Workspace(root, ws_stela, stelae, deps, warnings, skipped)
@@ -301,7 +349,11 @@ def render_lock(ws: Workspace) -> str:
         out += ["", "[[stela]]", f"id = {json.dumps(s.id)}"]
         if s.version:
             out.append(f"version = {json.dumps(s.version)}")
-        out += [f"source = {json.dumps(s.source)}", f"origin = {json.dumps(s.origin)}",
+        out.append(f"source = {json.dumps(s.source)}")
+        for key in ("git", "rev", "commit"):
+            if s.git.get(key):
+                out.append(f"{key} = {json.dumps(s.git[key])}")
+        out += [f"origin = {json.dumps(s.origin)}",
                 f"digest = {json.dumps(stela_digest(s))}",
                 "inscriptions = [" + ", ".join(json.dumps(i.id) for i in s.inscriptions) + "]"]
     return "\n".join(out) + "\n"

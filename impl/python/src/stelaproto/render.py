@@ -36,7 +36,10 @@ def materialize(ws: Workspace) -> None:
             if child.name != "cache":
                 shutil.rmtree(child) if child.is_dir() else child.unlink()
     out.mkdir(exist_ok=True)
-    (out / ".gitignore").write_text("*\n")
+    if ws.vendor:   # [render] vendor = true: commit the copies, like Go's vendor/ or Yarn's zero-installs
+        (out / ".gitignore").write_text("# Vendored: commit .stela/ except the download cache.\ncache/\n")
+    else:           # default: like node_modules, rebuilt by `stela sync` from stela.lock
+        (out / ".gitignore").write_text("# Rebuilt by `stela sync` from stela.lock, like node_modules.\n*\n")
     for s in ws.stelae:
         if s.source == "workspace":
             continue
@@ -162,10 +165,16 @@ def _rule_file(target: str, d: Decision, ws: Workspace) -> str:
     return "\n".join(head + body)
 
 
-def sync(ws: Workspace, targets: list[str] | None = None) -> list[str]:
+def sync(ws: Workspace, targets: list[str] | None = None, frozen: bool = False) -> list[str]:
     res = resolve(ws)
     if res.errors:
         raise StelaError("\n".join(res.errors))
+    lock_text = render_lock(ws)
+    if frozen:
+        current = ws.root / "stela.lock"
+        if not current.is_file() or current.read_text(encoding="utf-8") != lock_text:
+            raise StelaError("stela.lock is missing or out of date for stela.toml and the installed packages; "
+                             "run `stela sync` (or `stela update`) and commit stela.lock")
     targets = targets or ws.targets
     materialize(ws)
     written = []
@@ -189,7 +198,7 @@ def sync(ws: Workspace, targets: list[str] | None = None) -> list[str]:
             for old in folder.glob("stela-*"):
                 if old.name not in keep and MARK in old.read_text(encoding="utf-8", errors="replace"):
                     old.unlink()
-    (ws.root / "stela.lock").write_text(render_lock(ws), encoding="utf-8")
+    (ws.root / "stela.lock").write_text(lock_text, encoding="utf-8")
     written.append("stela.lock")
     return written
 

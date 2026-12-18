@@ -32,8 +32,18 @@ def _sarif_findings(text: str) -> tuple[list[str], int]:
     data = json.loads(text)
     findings, errors = [], 0
     for run in data.get("runs", []):
+        rules = ((run.get("tool") or {}).get("driver") or {}).get("rules") or []
+        by_id = {rule.get("id"): rule for rule in rules}
+
+        def rule_level(r: dict) -> str | None:
+            """SARIF §3.27.10: a result without a level takes its rule's defaultConfiguration.level."""
+            ref = r.get("rule") or {}
+            index = r.get("ruleIndex", ref.get("index"))
+            rule = rules[index] if isinstance(index, int) and 0 <= index < len(rules) else by_id.get(r.get("ruleId", ref.get("id")))
+            return ((rule or {}).get("defaultConfiguration") or {}).get("level")
+
         for r in run.get("results", []):
-            level = r.get("level", "warning")
+            level = r.get("level") or rule_level(r) or "warning"
             errors += level == "error"
             loc = (r.get("locations") or [{}])[0].get("physicalLocation", {})
             where = loc.get("artifactLocation", {}).get("uri", "?")

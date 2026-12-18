@@ -34,7 +34,7 @@ id = "select-items"
 kind = "check"                          # runs an existing linter, reports SARIF
 path = "agents/checks/select-items.yml"
 tool = "semgrep"
-args = ["scan", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 
 [[inscription]]
 id = "select-filter"
@@ -123,7 +123,7 @@ FAIL  pkg:npm/@acme/ui-kit#select-filter  (covers index)
 | **Inscriptions** | Units of guidance: `instructions`, `skill`, `check` and `eval`. Extension kinds are namespaced. |
 | **Sources** | A stela is reached in one of four ways: from the **workspace**, through **use** (organization and team stelae over git), as a **dependency** (shipped inside a package), or as an **overlay** (a community stela for a package that ships none). They are listed here from most to least specific. |
 | **Facts** | Selection runs on facts, not on any one package manager: installed deps as [purls](https://github.com/package-url/purl-spec), the file path, its language, its imports, and the task. This is why Java, SQL, C++ and TypeScript work alike. |
-| **Lock** | `stela.lock` records every stela with a content digest. Changes in guidance show up in code review. |
+| **Lock** | `stela.lock` pins every git source to a commit and records a content digest for every stela. Changes in guidance show up in code review, and CI fails when the lock is stale. |
 | **Render** | Guidance is written into `AGENTS.md`, Claude Code rules, Copilot instructions and Cursor rules. No vendor has to adopt anything. |
 | **Checks** | Deterministic rules run through tools you already use, with SARIF output. A dependency can never make Stela execute code. |
 | **Evals** | Evals prove that guidance leads agents to correct code, and catch it when it stops doing so. |
@@ -136,40 +136,64 @@ An agent does not have to run anything to get guidance. Stela works in three lay
 |---|---|---|
 | **Read** | Nobody: `stela sync` already wrote the files | Each agent loads the files it always loads: `AGENTS.md`, `CLAUDE.md` (which `stela sync` makes import `AGENTS.md`), and the path-scoped rules in `.claude/rules`, `.github/instructions` and `.cursor/rules`, which load only for matching files. |
 | **Ask** | The agent, when it needs to | Conditional guidance shows up as “When …, read …” pointers, and the agent opens the file. It can also run `stela resolve <file> --task <task>` to see exactly what applies. |
-| **Enforce** | Hooks and CI, not the agent’s goodwill | `stela check` runs the checks. As a Claude Code hook, a failure exits with status 2 and the findings go back to the agent. In CI, `stela lock --check` fails when guidance changed without a sync. |
+| **Enforce** | Hooks and CI, not the agent’s goodwill | `stela check` runs the checks. As a Claude Code hook, a failure exits with status 2 and the findings go back to the agent. In CI, `stela sync --frozen` fails when guidance changed without a sync. |
 
-So the only question is when `stela sync` runs. Pick what fits your stack.
+### Like a package manager
 
-After every install (npm, pnpm, yarn):
+Stela works like the package managers you already use:
 
-```json
-{ "scripts": { "postinstall": "stela sync" } }
+| Stela | npm / pnpm | Committed? |
+|---|---|---|
+| `stela.toml` | `package.json` | Yes: what you want |
+| `stela.lock` | `pnpm-lock.yaml` | Yes: exactly what you got (git commits and content digests) |
+| `.stela/` | `node_modules/` | No: rebuilt by `stela sync` |
+| `AGENTS.md`, `CLAUDE.md`, rule files | generated code | Yes: the generated parts are marked |
+
+So a plain clone already gives every agent the always-on guidance, because it is inlined in the committed files. Guidance that is only linked lives in `.stela/` and arrives with `stela sync`, the way packages arrive with `pnpm install`. Run it by hand, or let it run on its own:
+
+| Where | How |
+|---|---|
+| npm, pnpm, yarn | `"postinstall": "stela sync \|\| echo 'stela is not installed: skipping'"` |
+| Claude Code | a `SessionStart` hook, below |
+| Cloud agents | add `stela sync` to the environment's setup step |
+| CI, every stack | `stela sync --frozen`, then `git diff --exit-code` |
+
+In CI, `--frozen` fails when `stela.lock` is stale, and `git diff` fails when the committed agent files are:
+
+```yaml
+- run: pipx install "git+https://github.com/tinas/stela#subdirectory=impl/python"
+- run: stela sync --frozen
+- run: git diff --exit-code
 ```
 
-At the start of every Claude Code session, plus a check after every edit (`.claude/settings.json`):
+The lock pins every git source to a commit. If someone moves the `v1.0.0` tag of your org stela, nothing changes until you run `stela update`, and then the change shows up in `stela.lock` for review.
+
+Claude Code hooks (`.claude/settings.json`) that sync at session start and check every edit. They do nothing on machines without Stela:
 
 ```json
 {
   "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "stela sync --quiet" }] }],
-    "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write",
-                      "hooks": [{ "type": "command", "command": "stela check --hook" }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command",
+      "command": "if command -v stela >/dev/null; then stela sync --quiet; fi" }] }],
+    "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write", "hooks": [{ "type": "command",
+      "command": "if command -v stela >/dev/null; then stela check --hook; fi" }] }]
   }
 }
 ```
 
-In CI, for every stack, including Gradle, Maven, Cargo and CMake projects:
-
-```yaml
-- run: stela sync          # on dependency-update PRs, commit the result so reviewers see it
-- run: stela lock --check  # fail if guidance changed without a sync
-```
-
-Commit the generated agent files. `.stela/` holds the copies of on-demand content and is rebuilt by `stela sync`, so cloud agents that start from a fresh clone should run it in their setup step. The hooks are always yours: Stela never installs a hook from a dependency.
+Teams that prefer no install step at all can set `[render] vendor = true` and commit `.stela/`, as Go's `vendor/` does. The hooks are always yours: Stela never installs a hook from a dependency. [docs/getting-started.md](docs/getting-started.md) walks through a real setup step by step.
 
 ## Try it
 
 The repository contains a worked example: a fictional company with an organization stela, a backend team stela, community overlays, and three applications (Vue, Spring with SQL migrations, and C++). [examples/README.md](examples/README.md) walks through it.
+
+To install the resolver (it is not on PyPI yet):
+
+```bash
+pipx install "git+https://github.com/tinas/stela#subdirectory=impl/python"
+```
+
+Or run it from a checkout, without installing:
 
 ```bash
 git clone https://github.com/tinas/stela && cd stela
@@ -187,6 +211,7 @@ The reference resolver needs Python 3.11 or newer and nothing else.
 - [SPEC.md](SPEC.md): the protocol, draft 0.1
 - [DECISIONS.md](DECISIONS.md): every design decision and why it was made
 - [ROADMAP.md](ROADMAP.md): what comes next
+- [docs/getting-started.md](docs/getting-started.md): set up Stela in a real repository, step by step
 - [ADOPTING.md](ADOPTING.md): how an organization adopts Stela, step by step
 - [conformance/](conformance/): language-neutral test cases every resolver must pass
 - [schema/](schema/): JSON Schemas for `stela.toml` and `stela.lock`

@@ -20,7 +20,7 @@ id = "pkg:npm/@acme/ui-kit"
 version = "2.0.0"
 source = "dependency"
 origin = "node_modules/@acme/ui-kit"
-digest = "sha256:4b24b995b5b0b4b2666169ed236e9c3b5f5822876d18a03f7062a4bfd78e2b08"
+digest = "sha256:63a5b2bf06f2520138cee51ad1f4cdb95804027f93d48cd7ec8a1ff106cba0a1"
 inscriptions = ["index", "select-items", "select-filter"]
 
 [[stela]]
@@ -28,7 +28,7 @@ id = "pkg:github/acme/org-stela"
 version = "3.1.0"
 source = "use"
 origin = "../acme-org-stela"
-digest = "sha256:317e7ebf52ce9eb0dcceff97a676868f4cd8d9e8b5fea708b5bf7748beea68f5"
+digest = "sha256:d73d1de6cbf4bd6893abbda7576ce85458a079921b59a001a706b4cba64a1b07"
 inscriptions = ["principles", "no-secrets", "review"]
 
 [[stela]]
