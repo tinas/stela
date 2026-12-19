@@ -2,14 +2,14 @@
 spec = "0.2"
 id = "pkg:github/acme/monorepo-web"
 
-[[inscription]]
+[[guide]]
 id = "web"
 kind = "instructions"
 path = "g.md"
 load = "always"
 when.paths = ["packages/web/**"]          # globs are relative to the workspace root
 
-[[inscription]]
+[[guide]]
 id = "api"
 kind = "instructions"
 path = "g.md"

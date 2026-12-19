@@ -5,7 +5,7 @@ id = "pkg:github/acme/app"
 [[use]]
 from = "../org"
 
-[[inscription]]
+[[guide]]
 id = "mine"
 kind = "instructions"
 path = "g.md"

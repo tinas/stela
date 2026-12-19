@@ -15,7 +15,7 @@ Each spec version has its own schema at a URL that never changes, so a manifest 
 | `"0.2"` | `https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json` |
 | `"0.1"` | `https://raw.githubusercontent.com/tinas/stela/main/schema/0.1/stela.schema.json`, or `…/schema/stela.schema.json`, the URL 0.1.0 documented |
 
-When you change `spec`, change this line with it. Without the line, an editor cannot tell which schema a `stela.toml` follows, and shows nothing. In VS Code, Even Better TOML (version 0.21) shows the description of a key inside `[[inscription]]`, `[[use]]` and the other `[[…]]` tables when you hover its value, not its name; elsewhere, hovering the name works.
+When you change `spec`, change this line with it. Without the line, an editor cannot tell which schema a `stela.toml` follows, and shows nothing. In VS Code, Even Better TOML (version 0.21) shows the description of a key inside `[[guide]]`, `[[use]]` and the other `[[…]]` tables when you hover its value, not its name; elsewhere, hovering the name works.
 
 `stela validate <dir>` loads a manifest the way a resolver will, and reports the first problem.
 
@@ -26,7 +26,7 @@ When you change `spec`, change this line with it. Without the line, an editor ca
 | Table | Where | What it says |
 |---|---|---|
 | [`[stela]`](#stela) | every stela | **Who** the stela is: its id and the spec version |
-| [`[[inscription]]`](#inscription) | every stela | **What** it knows: one unit of guidance each, and where it applies |
+| [`[[guide]]`](#guide) | every stela | **What** it knows: one unit of guidance each, and where it applies |
 | [`[[use]]`](#use) | a repository's own `stela.toml` | **Whose** guidance the repository reads, in order: shared stelas, community guides, installed packages |
 
 Most stelas need nothing else. A library's is two tables:
@@ -36,7 +36,7 @@ Most stelas need nothing else. A library's is two tables:
 spec = "0.2"
 id = "pkg:npm/@acme/ui-kit"
 
-[[inscription]]
+[[guide]]
 path = "agents/index.md"
 when.paths = ["**/*.vue"]
 ```
@@ -54,12 +54,12 @@ from = "pkg:npm/@acme/*"
 [[use]]                                   # the organization's rules: declared later, so they win a conflict
 from = "pkg:github/acme/org-stela@v3.1.0"
 
-[[inscription]]                           # a note about this repository: last of all, so it wins
+[[guide]]                           # a note about this repository: last of all, so it wins
 path = "docs/agents/module-architecture.md"
 when.paths = ["src/modules/**"]
 ```
 
-Nothing is read unless it is declared, and what is declared later wins, as in CSS. The rest is optional and has defaults: [advanced settings](#advanced-settings) for security, dependency facts and output, and a few [advanced inscription keys](#advanced-inscription-keys).
+Nothing is read unless it is declared, and what is declared later wins, as in CSS. The rest is optional and has defaults: [advanced settings](#advanced-settings) for security, dependency facts and output, and a few [advanced guide keys](#advanced-guide-keys).
 
 ---
 
@@ -70,7 +70,7 @@ Who the stela is. Required in every `stela.toml`.
 | Key | Type | Required | What it is for |
 |---|---|---|---|
 | `spec` | string | yes | The specification version the manifest is written for. Write `"0.2"`. |
-| `id` | purl | yes | The stela's name. Every inscription is addressed as `<id>#<inscription id>`. |
+| `id` | purl | yes | The stela's name. Every guide is addressed as `<id>#<guide id>`. |
 | `description` | string | no | One line for people reading the manifest. It is not delivered to agents. |
 
 **`spec`.** A resolver rejects a manifest for a version it does not support, with a message that names the versions it does, instead of guessing. Each stela carries its own `spec`, so the stelas a repository reads may differ. A package's stela that the resolver cannot read is left out with a warning, and the rest resolves: one library's release never breaks your `stela sync`.
@@ -88,18 +88,18 @@ Two stelas with the same `id` in one workspace are an error.
 
 **No version key.** A stela's version is never written in its own manifest, so it cannot disagree with what is read. An organization's or team's stela is at the tag that `from` names (`pkg:github/acme/org-stela@v3.1.0`), and a library's at the installed version of its package. That version is shown next to every part the stela delivers (`use v3.1.0`, `package 2.0.0`), and matched by a label's `versions`.
 
-**Guides for packages that ship no stela.** Write them as an ordinary stela, in your organization's repository or a community one. Each inscription says which package, and which versions of it, it is about: `when.imports = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]`. When the package starts shipping its own stela, narrow `versions` or remove the inscription: nothing is replaced behind your back.
+**Guides for packages that ship no stela.** Write them as an ordinary stela, in your organization's repository or a community one. Each guide says which package, and which versions of it, it is about: `when.imports = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]`. When the package starts shipping its own stela, narrow `versions` or remove the guide: nothing is replaced behind your back.
 
 ---
 
-## `[[inscription]]`
+## `[[guide]]`
 
-Each `[[inscription]]` is one unit of guidance: a Markdown file, a skill, a check or an eval, and where it applies. Keep each to one subject, so that it can apply exactly where that subject does ([writing guidance](writing-guidance.md#2-one-inscription-one-idea)). Only `path` is required:
+Each `[[guide]]` is one unit of guidance: a Markdown file, a skill, a check or an eval, and where it applies. Keep each to one subject, so that it can apply exactly where that subject does ([writing guidance](writing-guidance.md#2-one-guide-one-idea)). Only `path` is required:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | [`path`](#path) | string | required | The content, relative to the stela |
-| [`when`](#when-where-an-inscription-applies) | table | applies everywhere | Where it applies |
+| [`when`](#when-where-an-guide-applies) | table | applies everywhere | Where it applies |
 | [`description`](#description) | string | the `id` | One line an agent decides from |
 | [`load`](#load) | `"always"`, `"on-demand"` | `"always"` | Read it before starting, or when relevant |
 | [`id`](#id) | string | the file name | Its name in this stela |
@@ -114,7 +114,7 @@ path = "docs/agents/api-errors.md"   # instructions: a Markdown file
 path = "skills/integration-test"     # a skill: a directory with SKILL.md
 ```
 
-### `when`: where an inscription applies
+### `when`: where a guide applies
 
 A table of conditions, written as `when.paths = […]`. All keys that are present must match (AND); within one key, any value may match (OR). A missing `when` always matches. Each key matches one fact about the workspace or the file:
 
@@ -141,7 +141,7 @@ A version in the purl itself, such as `pkg:npm/vue@3.5.0`, is an error: put it i
 
 ### `description`
 
-One line that says what the guidance is about, written so that an agent can decide from it alone whether to read the rest. It is shown wherever the inscription is listed, and becomes the description of Cursor rules. Without it, the `id` is shown. A line break is an error, because the description is written into generated files.
+One line that says what the guidance is about, written so that an agent can decide from it alone whether to read the rest. It is shown wherever the guide is listed, and becomes the description of Cursor rules. Without it, the `id` is shown. A line break is an error, because the description is written into generated files.
 
 ```toml
 description = "Flyway migrations are append-only"   # good: says the rule
@@ -170,15 +170,15 @@ Defaults to `skill` when `path` is a directory, and to `instructions` otherwise.
 | `instructions` | A Markdown file | A pointer to it, or an import, depending on [`load`](#load) |
 | `skill` | A directory with a `SKILL.md`, in the [Agent Skills](https://agentskills.io) format | Copied to the folders where agents discover skills, and listed |
 | `check` | A configuration file for [`tool`](#tool-and-args-checks) | Not read by agents: run after edits and in CI, and its findings go back to the agent |
-| `eval` | An [eval file](#eval-files) | Never delivered: run by `stela eval`, to test the inscriptions it [`covers`](#covers-evals) |
+| `eval` | An [eval file](#eval-files) | Never delivered: run by `stela eval`, to test the guides it [`covers`](#covers-evals) |
 
-A kind that contains a dot is an extension kind, such as `com.example.graph-memory`: a resolver that does not know it skips those inscriptions, with a warning. Any other kind is an error.
+A kind that contains a dot is an extension kind, such as `com.example.graph-memory`: a resolver that does not know it skips those guides, with a warning. Any other kind is an error.
 
 ### Where guidance goes
 
-How `load` and `when` decide where the reference resolver writes an inscription:
+How `load` and `when` decide where the reference resolver writes a guide:
 
-| The inscription | Becomes | Written to |
+| The guide | Becomes | Written to |
 |---|---|---|
 | no `when` | global | An `@path` import in `AGENTS.md`, which every agent reads: read before any task |
 | `when` with only `paths` | scoped | A rule file per agent that loads only for matching files and names the file to read first; listed in `AGENTS.md` |
@@ -192,13 +192,13 @@ How `load` and `when` decide where the reference resolver writes an inscription:
 
 Nothing is copied into the generated files: they name each guide and where it is. A repository's own file is named where it is; another stela's file is copied once into `.stela/`, which is not committed, and which `stela install` rebuilds. Run `stela resolve <file>` to see what applies to one file and why, and `stela sync` to write it.
 
-### Advanced inscription keys
+### Advanced guide keys
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | [`tool`, `args`](#tool-and-args-checks) | string, array | checks only | The linter a check runs, and how |
-| [`covers`](#covers-evals) | array of ids | evals only | The inscriptions an eval tests |
-| [`overrides`](#overrides) | array of refs | none | Inscriptions declared before it that it replaces |
+| [`covers`](#covers-evals) | array of ids | evals only | The guides an eval tests |
+| [`overrides`](#overrides) | array of refs | none | Guides declared before it that it replaces |
 | [`locked`](#locked) | boolean | `false` | Whether anything declared after it may override it |
 
 #### `tool` and `args` (checks)
@@ -206,7 +206,7 @@ Nothing is copied into the generated files: they name each guide and where it is
 `tool` is the executable a check runs: a bare name without a path, looked up in the absolute directories on `PATH`. `args` are its arguments, where `{path}` stands for the absolute path of the check's configuration file and `{files}` for the files being checked, one argument each. The tool should write [SARIF](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) to standard output; a result at level `error` fails the check. `tool` and `args` on another kind are an error.
 
 ```toml
-[[inscription]]
+[[guide]]
 kind = "check"
 path = "checks/transactional-private.yml"
 description = "@Transactional on a private method has no effect"
@@ -219,21 +219,21 @@ Only the workspace's own `stela.toml` names a command. `args` apply where the st
 
 #### `covers` (evals)
 
-The ids of inscriptions in the same stela that an eval tests. Required for evals, and an error on another kind. The eval runner writes those inscriptions into the eval's workspace before it runs the agent, and a failing eval names them, so their owner knows what went stale.
+The ids of guides in the same stela that an eval tests. Required for evals, and an error on another kind. The eval runner writes those guides into the eval's workspace before it runs the agent, and a failing eval names them, so their owner knows what went stale.
 
 #### `overrides`
 
-The refs of inscriptions that this one replaces. While this inscription applies, each of them is excluded, with the reason "overridden by" and this inscription's ref.
+The refs of guides that this one replaces. While this guide applies, each of them is excluded, with the reason "overridden by" and this guide's ref.
 
 ```toml
 overrides = ["pkg:maven/org.springframework.boot/spring-boot#patterns"]
 ```
 
-You can only override what was declared before it. Precedence is the order of declaration, from lowest to highest: the `[[use]]` entries in order, then the workspace's own stela. So a team stela listed after the community guides can replace one of them, and the repository can replace anything. Overriding an inscription declared at the same place or later, or a [locked](#locked) one, is an error. In a package's stela, `overrides` is ignored: a package only adds guidance. Without `overrides`, conflicting guidance is all delivered, from general to specific, and agents are told that the later part wins.
+You can only override what was declared before it. Precedence is the order of declaration, from lowest to highest: the `[[use]]` entries in order, then the workspace's own stela. So a team stela listed after the community guides can replace one of them, and the repository can replace anything. Overriding a guide declared at the same place or later, or a [locked](#locked) one, is an error. In a package's stela, `overrides` is ignored: a package only adds guidance. Without `overrides`, conflicting guidance is all delivered, from general to specific, and agents are told that the later part wins.
 
 #### `locked`
 
-`locked = true` means nothing declared after this inscription may override it. It is honored in the workspace's stela and in the stelas that `from` in `[[use]]` names as a repository or folder, which is where organization policy lives, and ignored in packages. Use it for rules no repository may replace, such as the organization's check for committed credentials.
+`locked = true` means nothing declared after this guide may override it. It is honored in the workspace's stela and in the stelas that `from` in `[[use]]` names as a repository or folder, which is where organization policy lives, and ignored in packages. Use it for rules no repository may replace, such as the organization's check for committed credentials.
 
 ---
 
@@ -274,7 +274,7 @@ from = "pkg:generic/org-stela@v3.1.0?vcs_url=git+ssh://git@git.acme.internal/org
 
 Only `https`, `ssh` and `file` are used. Signing in, or reaching `https` addresses over `ssh`, is git's own configuration (`git config url."git@github.com:".insteadOf "https://github.com/"`), not the manifest's. Whatever the tag names, `stela.lock` pins the commit it resolved to, so a moved tag changes nothing until `stela update`. A tag says better than a branch what you reviewed.
 
-**Order.** A later entry wins a conflict, as a later stylesheet does. Put what others wrote first and what your own organization wrote after it: packages and community guides, then the organization, then teams. The repository's own inscriptions come after every entry.
+**Order.** A later entry wins a conflict, as a later stylesheet does. Put what others wrote first and what your own organization wrote after it: packages and community guides, then the organization, then teams. The repository's own guides come after every entry.
 
 **Packages.** By default no package's guidance is read, and `stela sync` names the packages that ship guidance you left out. Name your own scopes and add others one by one: a pattern like `pkg:npm/*` trusts every package you install. Write one entry per pattern; the packages one entry names share its place, ordered by id, and a package that two entries name takes the later one's place and `checks`.
 
@@ -286,7 +286,7 @@ Only `https`, `ssh` and `file` are used. Signing in, or reaching `https` address
 
 A shared source's `stela.toml` is a stela like any other, with an `id`, and it declares everything the source provides. Nothing else in the source is read.
 
-- **Guidance**, in its own `[[inscription]]` tables: an organization's or a team's rules, or guides for open-source packages, each selecting its package with `when.imports` or `when.deps`.
+- **Guidance**, in its own `[[guide]]` tables: an organization's or a team's rules, or guides for open-source packages, each selecting its package with `when.imports` or `when.deps`.
 - **Labels**, in `[[label]]` tables: what this source says about other stelas, such as a security team's verdicts. A stela carrying a label listed in [`security.block`](#security) is left out, with the label's note as the reason.
 
 A `stela.toml` in one of the source's folders is never read.
@@ -297,7 +297,7 @@ A `stela.toml` in one of the source's folders is never read.
 spec = "0.2"
 id = "pkg:github/acme/community-guides"
 
-[[inscription]]
+[[guide]]
 path = "tanstack-query/query-keys.md"
 description = "TanStack Query 5: query keys and the object syntax"
 when.imports = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]
@@ -334,6 +334,8 @@ checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--q
 ```
 
 Use `{path}` for the source's configuration file and `{files}` for the files being checked. Because the list belongs to the entry, a repository can let its own packages and its organization run Semgrep while a community source runs nothing. Checks written in the repository's own `stela.toml` run with their own `args`.
+
+You do not need to know a source's arguments in advance. When a source has checks for a tool its entry does not list, `stela sync` says so and prints the line to add, with the arguments the source suggests: read them, since they run on your machine, then copy the line. To skip a source's checks on purpose, without the warning, write `checks = {}`.
 
 ---
 
@@ -420,7 +422,7 @@ A glob without `/` matches at any depth (`*.sql` is `**/*.sql`); a leading `./` 
 
 ### Eval files
 
-An inscription of kind `eval` points to a TOML file with a task, an optional starting fixture, and assertions about the files the agent leaves behind ([writing guidance](writing-guidance.md#7-prove-it-with-an-eval)):
+A guide of kind `eval` points to a TOML file with a task, an optional starting fixture, and assertions about the files the agent leaves behind ([writing guidance](writing-guidance.md#7-prove-it-with-an-eval)):
 
 ```toml
 [eval]
@@ -465,7 +467,7 @@ Written by `stela sync`; never edit it by hand, and commit it. It has one `[[sou
 | `stela validate` says | Fix |
 |---|---|
 | `unsupported spec '0.1' … spec 0.2 folded [trust] and [[labeler]] into [[use]] from, and overlays into ordinary stelas` | Write `spec = "0.2"`, and move those tables as the next rows say. |
-| `[trust] is not part of spec 0.2: …` (or `[[overlay]]`, `[checks]`, `[[labeler]]`, `[labels]`) | Guide repositories, labelers and trusted packages each become a `[[use]]` entry with `from`; an overlay's guidance becomes inscriptions of an ordinary stela, selecting its package with `when.imports` or `when.deps`; a source's check tools move to `checks` on its `[[use]]` entry; `signers` and `block` move to `[security]`. The message names where each goes. |
+| `[trust] is not part of spec 0.2: …` (or `[[overlay]]`, `[checks]`, `[[labeler]]`, `[labels]`) | Guide repositories, labelers and trusted packages each become a `[[use]]` entry with `from`; an overlay's guidance becomes guides of an ordinary stela, selecting its package with `when.imports` or `when.deps`; a source's check tools move to `checks` on its `[[use]]` entry; `signers` and `block` move to `[security]`. The message names where each goes. |
 | `[[use]] #1 has unknown keys: git (write from = "pkg:github/<org>/<repo>@<tag>"), rev (…)` | An earlier draft's entry: write `from = "pkg:github/acme/org-stela@v3.1.0"`. `path` becomes `from = "./…"` or `"../…"`, and `packages` one entry per pattern, `from = "pkg:npm/@acme/*"`. |
 | `… unknown keys: summary (write description)` | Rename `summary` to `description`. Other renamed keys say what replaced them the same way: `when.langs`, `when.imported`, `version`, `tokens`, `render.targets`, `render.vendor`, and `stela` in `[[label]]`. |
 | `when has unknown keys: langs (list the files in when.paths, such as when.paths = ["**/*.vue"])` | Name the files: `when.paths = ["**/*.vue"]`. |
@@ -473,7 +475,7 @@ Written by `stela sync`; never edit it by hand, and commit it. It has one `[[sou
 | `[stela] needs spec, the specification version it is written for` | Add `spec = "0.2"` under `[stela]`. |
 | `warning: @acme/ui-kit 2.0.0 ships a stela this resolver cannot read, so its guidance is left out: …` | The package was published with a stela for another spec, or with an error in it. Update the resolver, or ask the package's author; the rest of your guidance resolves meanwhile, and `stela sync --frozen` names the difference in CI. |
 | `… has unknown keys: descripton (did you mean description?)` | Fix the spelling. Every table rejects keys it does not know, so a typo never silently does nothing. |
-| `unknown table [[inscriptions]] (did you mean [[inscription]]?)` | Fix the table's name. |
+| `unknown table [[guides]] (did you mean [[guide]]?)` | Fix the table's name. |
 | `[stela] id is a package URL, not 'hello-service'` | Write the id as a purl: `pkg:github/your-org/hello-service`. |
 | `pkg:github/acme/org-stela needs the tag or commit to read, after @` | Add it: `from = "pkg:github/acme/org-stela@v1.0.0"`. |
 | `from = 'org-stela' is neither a purl nor a folder` | Write a purl, or start a folder with `./` or `../`. |
@@ -482,7 +484,7 @@ Written by `stela sync`; never edit it by hand, and commit it. It has one `[[sou
 | `its stela.toml says id = "…", but a repository's stela is named by the purl it is used by` | Make the repository's `id` the purl in `from`, without the tag, or fix `from`. |
 | `no stela.toml in …` | Run `stela` in the repository's root, where `stela.toml` is, or pass `--root`. |
 | `…: has no stela.toml at its root` | A repository or folder you `use` declares what it provides in a `stela.toml` at its root: add one. |
-| `[stela] has unknown keys: describes (guidance about a package is an ordinary stela: …)` (or `versions`, `overlays`) | Overlays are gone. Give the stela an `id`, and select the package in each inscription: `when.imports = [{ purl = "…", versions = "…" }]`. |
+| `[stela] has unknown keys: describes (guidance about a package is an ordinary stela: …)` (or `versions`, `overlays`) | Overlays are gone. Give the stela an `id`, and select the package in each guide: `when.imports = [{ purl = "…", versions = "…" }]`. |
 | `duplicate id (taken from the name of …)` | Two files have the same name: give one of them an `id`. |
 | `tool is only for kind = "check"` | Add `kind = "check"`, or remove `tool` and `args`. |
 | `path must be a relative path inside the stela directory` | Write `path` relative to `stela.toml`, without `..`. |
@@ -491,5 +493,5 @@ Written by `stela sync`; never edit it by hand, and commit it. It has one `[[sou
 | `when.deps: '…@1.2.3' carries a version` | Move the version to `{ purl = "…", versions = ">=1.2" }`. |
 | `render.agents: unknown …; the agents are agents-md, claude, copilot, cursor` | Use those names. |
 | `a check needs tool = a bare executable name` | Write `tool = "semgrep"`, not a path, and put the rest in `args`. |
-| `an eval needs covers` | List the inscriptions the eval tests: `covers = ["index"]`. |
+| `an eval needs covers` | List the guides the eval tests: `covers = ["index"]`. |
 | `[[assert]] #1 has unknown keys: not_contains (write not-contains)` | Eval keys are written with hyphens: `not-contains`, `not-regex`. |

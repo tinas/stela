@@ -13,15 +13,15 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .core import Inscription, StelaError, glob_match, links_outside, unknown_keys
+from .core import Guide, StelaError, glob_match, links_outside, unknown_keys
 from .facts import target_facts
 from .render import eval_context
-from .resolve import Workspace, resolve
+from .resolve import Workspace, allow_line, resolve
 
 
 @dataclass
 class CheckResult:
-    ins: Inscription
+    ins: Guide
     files: list[str]
     status: str  # passed | failed | skipped
     detail: str = ""
@@ -88,7 +88,7 @@ def find_tool(tool: str, workspace: Path, outside: bool) -> str | None:
 
 
 def run_checks(ws: Workspace, files: list[str]) -> list[CheckResult]:
-    groups: dict[str, tuple[Inscription, list[str]]] = {}
+    groups: dict[str, tuple[Guide, list[str]]] = {}
     for f in files:
         facts = target_facts(ws.root, ws.deps, f, None)
         for d in resolve(ws, facts).by_status("active"):
@@ -102,7 +102,8 @@ def run_checks(ws: Workspace, files: list[str]) -> list[CheckResult]:
             # the [[use]] entry that brought it gives the command (SPEC §10.1)
             if ins.tool not in ins.stela.allow:
                 results.append(CheckResult(ins, targets, "skipped",
-                                           f"`{ins.tool}` is not in the checks of its [[use]] entry"))
+                                           f"`{ins.tool}` is not in the checks of its [[use]] entry. "
+                                           + allow_line(ins.stela, ins.tool)))
                 continue
             template = ins.stela.allow[ins.tool]
         exe = find_tool(ins.tool, ws.root, outside=theirs)
@@ -132,7 +133,7 @@ def run_checks(ws: Workspace, files: list[str]) -> list[CheckResult]:
 
 @dataclass
 class EvalResult:
-    ins: Inscription
+    ins: Guide
     passed: bool
     lines: list[str]
     workdir: Path | None = None
@@ -192,7 +193,7 @@ ASSERT_KEYS = {"path", "exists", "contains", "not-contains", "regex", "not-regex
 ASSERT_MOVED = {"not_contains": "write not-contains", "not_regex": "write not-regex"}
 
 
-def read_eval(ins: Inscription) -> dict:
+def read_eval(ins: Guide) -> dict:
     """An eval file (SPEC §5.2), with its keys checked: a misspelled assertion would otherwise pass, quietly."""
     where = f"{ins.ref} ({ins.path})"
     try:
@@ -215,7 +216,7 @@ def run_evals(ws: Workspace, agent: str, only: str | None = None, keep: bool = F
     an agent that acts with the developer's permissions (SPEC §10.5)."""
     results = []
     for s in ws.stelas:
-        for ins in s.inscriptions:
+        for ins in s.guides:
             if ins.kind != "eval" or (only and only not in (ins.ref, s.id)):
                 continue
             if s.source != "workspace" and not only:

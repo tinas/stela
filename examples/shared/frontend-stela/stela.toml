@@ -5,17 +5,17 @@ spec = "0.2"
 id = "pkg:github/acme/frontend-stela"
 description = "Acme conventions for Vue dashboards and their end-to-end tests"
 
-[[inscription]]
+[[guide]]
 path = "vue.md"
 description = "Vue components: <script setup>, typed props and emits"
 when.paths = ["**/*.vue"]
 
-[[inscription]]
+[[guide]]
 path = "e2e.md"
 description = "End-to-end tests: locators, test data and waiting"
 when.paths = ["e2e/**"]
 
-[[inscription]]
+[[guide]]
 kind = "check"
 path = "checks/no-fixed-waits.yml"
 description = "No fixed waits in end-to-end tests"

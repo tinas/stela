@@ -58,7 +58,7 @@ spec = "0.2"
 id = "pkg:github/your-org/org-stela"      # the purl repositories use it by
 description = "Engineering principles for every repository"
 
-[[inscription]]           # every agent reads it before any task
+[[guide]]           # every agent reads it before any task
 path = "principles.md"
 description = "Engineering principles"
 ```
@@ -84,7 +84,7 @@ Check the manifest as a stela that other repositories use, then commit, tag and 
 
 ```console
 $ stela validate .
-ok  pkg:github/your-org/org-stela  1 inscription(s): instructions
+ok  pkg:github/your-org/org-stela  1 guide(s): instructions
 $ git add -A && git commit -m "Org principles"
 $ git tag v1.0.0 && git push origin main --tags
 ```
@@ -103,17 +103,17 @@ id = "pkg:github/your-org/billing-service"
 [[use]]                                  # the org stela, at a tag
 from = "pkg:github/your-org/org-stela@v1.0.0"
 
-[[inscription]]                          # true for this whole repository
+[[guide]]                          # true for this whole repository
 path = "docs/agents/architecture.md"
 description = "How this service is put together"
 
-[[inscription]]                          # only for the HTTP API code
+[[guide]]                          # only for the HTTP API code
 path = "docs/agents/api-conventions.md"
 description = "Error format and versioning of the public API"
 when.paths = ["**/api/**"]
 ```
 
-`from` names the source by its purl: `pkg:github/your-org/org-stela@v1.0.0` is `https://github.com/your-org/org-stela` at the tag `v1.0.0`. A repository on another host adds `?repository_url=https://gitlab.your-org.internal`; any other git address goes in `?vcs_url=git+https://…`. The repository's own inscriptions come last, so they win over everything it uses.
+`from` names the source by its purl: `pkg:github/your-org/org-stela@v1.0.0` is `https://github.com/your-org/org-stela` at the tag `v1.0.0`. A repository on another host adds `?repository_url=https://gitlab.your-org.internal`; any other git address goes in `?vcs_url=git+https://…`. The repository's own guides come last, so they win over everything it uses.
 
 Write the two Markdown files. If you already keep notes for agents (a notes folder, `.cursor/rules`, a long `CLAUDE.md`), this is where the notes that are truly about this repository go. Notes about a library belong to that library (step 6), notes for a whole team to the team's stela, and notes for the whole company to the org stela. [adopting.md](adopting.md) helps with the sorting.
 

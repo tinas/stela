@@ -175,11 +175,11 @@ class Manifests(TempDir):
     def test_rejects_invalid_manifests(self):
         bad = {
             "unsupported spec": '[stela]\nspec = "9.9"\nid = "pkg:github/a/b"\n',
-            "path escapes": MANIFEST + '[[inscription]]\nid = "x"\nkind = "instructions"\npath = "../x.md"\n',
-            "unknown kind": MANIFEST + '[[inscription]]\nid = "x"\nkind = "memory"\npath = "x.md"\n',
-            "check tool path": MANIFEST + '[[inscription]]\nid = "x"\nkind = "check"\npath = "x.yml"\ntool = "./run.sh"\n',
-            "bad id": MANIFEST + '[[inscription]]\nid = "X Y"\nkind = "instructions"\npath = "x.md"\n',
-            "unknown task": MANIFEST + '[[inscription]]\nid = "x"\nkind = "instructions"\npath = "x.md"\nwhen.tasks = ["deploy"]\n',
+            "path escapes": MANIFEST + '[[guide]]\nid = "x"\nkind = "instructions"\npath = "../x.md"\n',
+            "unknown kind": MANIFEST + '[[guide]]\nid = "x"\nkind = "memory"\npath = "x.md"\n',
+            "check tool path": MANIFEST + '[[guide]]\nid = "x"\nkind = "check"\npath = "x.yml"\ntool = "./run.sh"\n',
+            "bad id": MANIFEST + '[[guide]]\nid = "X Y"\nkind = "instructions"\npath = "x.md"\n',
+            "unknown task": MANIFEST + '[[guide]]\nid = "x"\nkind = "instructions"\npath = "x.md"\nwhen.tasks = ["deploy"]\n',
         }
         for name, text in bad.items():
             with self.subTest(name):
@@ -191,21 +191,21 @@ class Manifests(TempDir):
         cases = {
             '[stela]\nspec = "0.2"\nid = "pkg:github/a/b"\ndescripton = "x"\n': "descripton (did you mean description?)",
             '[stela]\nspec = "0.2"\nid = "pkg:github/a/b"\ndescribes = "pkg:npm/x"\n': "describes (guidance about a package is an ordinary stela",
-            MANIFEST + '[[inscription]]\npath = "x.md"\ndescripton = "x"\n': "descripton (did you mean description?)",
-            MANIFEST + '[[inscription]]\npath = "x.md"\nwhen.path = ["x"]\n': "path (did you mean paths?)",
+            MANIFEST + '[[guide]]\npath = "x.md"\ndescripton = "x"\n': "descripton (did you mean description?)",
+            MANIFEST + '[[guide]]\npath = "x.md"\nwhen.path = ["x"]\n': "path (did you mean paths?)",
             MANIFEST + '[[use]]\nfrm = "../x"\n': "frm (did you mean from?)",
             '[stela]\nid = "pkg:github/a/b"\n': 'spec = "0.2"',
             '[stela]\nspec = 0.2\nid = "pkg:github/a/b"\n': 'spec = "0.2", in quotes',
             '[stela]\nspec = "0.2"\nid = "hello-service"\n': "pkg:github/<org>/<repository>",
-            MANIFEST + '[[inscriptions]]\npath = "x.md"\n': "unknown table [[inscriptions]] (did you mean [[inscription]]?)",
+            MANIFEST + '[[guides]]\npath = "x.md"\n': "unknown table [[guides]] (did you mean [[guide]]?)",
             MANIFEST + '[[use]]\nfrom = "pkg:github/acme/org-stela"\n': 'from = "pkg:github/acme/org-stela@v1.0.0"',
             MANIFEST + '[[use]]\nfrom = "org-stela"\n': "neither a purl nor a folder",
             MANIFEST + '[[use]]\nfrom = "pkg:npm/x@1.0.0"\n': "a package's version is the one installed",
-            MANIFEST + '[[inscription]]\npath = "x.md"\nlocked = "yes"\n': "locked must be true or false",
+            MANIFEST + '[[guide]]\npath = "x.md"\nlocked = "yes"\n': "locked must be true or false",
             # keys of earlier drafts say what replaced them
-            MANIFEST + '[[inscription]]\npath = "x.md"\nsummary = "x"\n': "summary (write description)",
-            MANIFEST + '[[inscription]]\npath = "x.md"\nwhen.langs = ["vue"]\n': 'when.paths = ["**/*.vue"]',
-            MANIFEST + '[[inscription]]\npath = "x.md"\nwhen.imported = true\n': "write when.imports",
+            MANIFEST + '[[guide]]\npath = "x.md"\nsummary = "x"\n': "summary (write description)",
+            MANIFEST + '[[guide]]\npath = "x.md"\nwhen.langs = ["vue"]\n': 'when.paths = ["**/*.vue"]',
+            MANIFEST + '[[guide]]\npath = "x.md"\nwhen.imported = true\n': "write when.imports",
             MANIFEST + '[[use]]\ngit = "https://x"\nrev = "v1"\n': 'git (write from = "pkg:github/',
             MANIFEST + '[[use]]\npackages = ["pkg:npm/x"]\n': "packages (write from",
             MANIFEST + '[render]\ntargets = ["claude"]\n': "targets (write agents)",
@@ -246,12 +246,12 @@ class Manifests(TempDir):
         """A stela.toml is valid when it is valid as the workspace (both halves) and as a source others use (its
         labels, and no hidden text)."""
         cases = {
-            '[stela]\nspec = "0.2"\nid = "pkg:npm/@acme/ui-kit"\n': (0, "ok  pkg:npm/@acme/ui-kit  0 inscription(s): none\n"),
+            '[stela]\nspec = "0.2"\nid = "pkg:npm/@acme/ui-kit"\n': (0, "ok  pkg:npm/@acme/ui-kit  0 guide(s): none\n"),
             '[stela]\nspec = "0.2"\nid = "pkg:github/acme/labels"\n[[label]]\nabout = "pkg:npm/x"\nvalue = "stale"\n':
-                (0, "ok  pkg:github/acme/labels  0 inscription(s): none; 1 label\n"),
+                (0, "ok  pkg:github/acme/labels  0 guide(s): none; 1 label\n"),
             '[stela]\nspec = "0.2"\nid = "pkg:github/acme/a"\n[[label]]\nabout = "pkg:npm/x"\n': (2, ""),  # as a source
             '[stela]\nspec = "0.2"\nid = "pkg:github/acme/a"\n[render]\ntargets = ["claude"]\n': (2, ""),  # as a workspace
-            '[stela]\nspec = "0.2"\nid = "pkg:github/acme/a"\n[[inscription]]\npath = "h.md"\n': (1, ""),  # hidden text
+            '[stela]\nspec = "0.2"\nid = "pkg:github/acme/a"\n[[guide]]\npath = "h.md"\n': (1, ""),  # hidden text
         }
         for text, (code, out) in cases.items():
             with self.subTest(text):
@@ -262,7 +262,7 @@ class Manifests(TempDir):
                 self.assertEqual(stdout.getvalue(), out)
 
     def test_extension_kind_is_skipped(self):
-        write(self.tmp, {"stela.toml": MANIFEST + '[[inscription]]\nid = "g"\nkind = "com.example.graph"\npath = "g.json"\n',
+        write(self.tmp, {"stela.toml": MANIFEST + '[[guide]]\nid = "g"\nkind = "com.example.graph"\npath = "g.json"\n',
                          "g.json": "{}"})
         ws = load_workspace(self.tmp)
         self.assertEqual(resolve(ws).decisions[0].status, "excluded")
@@ -273,13 +273,13 @@ class Manifests(TempDir):
                 [stela]
                 spec = "0.2"
                 id = "pkg:github/acme/org"
-                [[inscription]]
+                [[guide]]
                 id = "policy"
                 kind = "instructions"
                 path = "p.md"
                 load = "always"
                 locked = true
-                [[inscription]]
+                [[guide]]
                 id = "style"
                 kind = "instructions"
                 path = "p.md"
@@ -292,7 +292,7 @@ class Manifests(TempDir):
                 id = "pkg:github/acme/app"
                 [[use]]
                 from = "../org"
-                [[inscription]]
+                [[guide]]
                 id = "local"
                 kind = "instructions"
                 path = "l.md"
@@ -311,7 +311,7 @@ class Manifests(TempDir):
             [stela]
             spec = "0.2"
             id = "pkg:github/acme/app-web"
-            [[inscription]]
+            [[guide]]
             id = "web"
             kind = "instructions"
             path = "web.md"
@@ -343,7 +343,7 @@ class Bindings(TempDir):
                 [stela]
                 spec = "0.2"
                 id = "pkg:maven/com.acme/billing-client"
-                [[inscription]]
+                [[guide]]
                 id = "usage"
                 kind = "instructions"
                 path = "usage.md"
@@ -368,7 +368,7 @@ class Bindings(TempDir):
         self.assertTrue((self.tmp / "svc/.stela/cache/maven/com.acme/billing-client/1.4.0/usage.md").is_file())
 
     def test_cargo_and_go_packages_ship_stelas(self):
-        stela = lambda purl: f'[stela]\nspec = "0.2"\nid = "{purl}"\n[[inscription]]\nid = "usage"\n' \
+        stela = lambda purl: f'[stela]\nspec = "0.2"\nid = "{purl}"\n[[guide]]\nid = "usage"\n' \
                              f'kind = "instructions"\npath = "usage.md"\nwhen.imports = ["{purl}"]\n'
         write(self.tmp, {
             "cargo/registry/src/index.crates.io-1949cf8c6b5b557f/acme-retry-0.4.2/stela.toml": stela("pkg:cargo/acme-retry"),
@@ -401,7 +401,7 @@ class Bindings(TempDir):
             f"{sp}/acme_billing-2.1.0.dist-info/METADATA": "Metadata-Version: 2.3\nName: acme-billing\nVersion: 2.1.0\n\nText.\n",
             f"{sp}/acme_billing-2.1.0.dist-info/RECORD": "acme_billing/__init__.py,,\nacme_billing/stela.toml,,\n"
                                                         "acme_billing/agents/usage.md,,\nacme_billing-2.1.0.dist-info/RECORD,,\n",
-            f"{sp}/acme_billing/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:pypi/acme-billing"\n[[inscription]]\n'
+            f"{sp}/acme_billing/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:pypi/acme-billing"\n[[guide]]\n'
                                              'id = "usage"\nkind = "instructions"\npath = "agents/usage.md"\n'
                                              'when.imports = ["pkg:pypi/acme-billing"]\n',
             f"{sp}/acme_billing/agents/usage.md": "Pass amounts as Decimal.",
@@ -442,11 +442,11 @@ class Bindings(TempDir):
                 {"name": "serverpod", "rootUri": f"file://{cache}/serverpod-2.3.0", "packageUri": "lib/"}]}),
             "app/bin/server.dart": "import 'package:shelf/shelf.dart';\nimport 'package:serverpod/serverpod.dart';\n",
             "pub-cache/hosted/pub.dev/shelf-1.4.1/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:pub/shelf"\n'
-                '[[inscription]]\nid = "handlers"\nkind = "instructions"\npath = "h.md"\nwhen.imports = ["pkg:pub/shelf"]\n',
+                '[[guide]]\nid = "handlers"\nkind = "instructions"\npath = "h.md"\nwhen.imports = ["pkg:pub/shelf"]\n',
             "pub-cache/hosted/pub.dev/shelf-1.4.1/h.md": "Handlers return a Response.",
             # A package that already ships Agent Skills wraps them with a stela.toml of its own.
             "pub-cache/hosted/pub.dev/serverpod-2.3.0/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:pub/serverpod"\n'
-                '[[inscription]]\nid = "serverpod-endpoints"\nkind = "skill"\npath = "skills/serverpod-endpoints"\n'
+                '[[guide]]\nid = "serverpod-endpoints"\nkind = "skill"\npath = "skills/serverpod-endpoints"\n'
                 'when.imports = ["pkg:pub/serverpod"]\n',
             "pub-cache/hosted/pub.dev/serverpod-2.3.0/skills/serverpod-endpoints/SKILL.md":
                 "---\nname: serverpod-endpoints\ndescription: Use when writing endpoints.\n---\n",
@@ -520,21 +520,21 @@ class Daily(TempDir):
 
     def ins(self, ins_id, load="always", path="g.md", **more):
         extra = "".join(f"{k} = {json.dumps(v)}\n" for k, v in more.items())
-        return f'[[inscription]]\nid = "{ins_id}"\nkind = "instructions"\npath = "{path}"\nload = "{load}"\n{extra}'
+        return f'[[guide]]\nid = "{ins_id}"\nkind = "instructions"\npath = "{path}"\nload = "{load}"\n{extra}'
 
     def test_precedence_is_the_order_of_declaration(self):
-        """Later wins (SPEC §7.4): [[use]] entries in order, the workspace's own inscriptions last. Packages that one
+        """Later wins (SPEC §7.4): [[use]] entries in order, the workspace's own guides last. Packages that one
         entry names share its place, ordered by id."""
         package = lambda name: {f"app/node_modules/{name}/package.json": f'{{"name": "{name}", "version": "1.0.0"}}',
                                 f"app/node_modules/{name}/stela.toml": f'[stela]\nspec = "0.2"\nid = "pkg:npm/{name}"\n'
-                                                                       '[[inscription]]\npath = "g.md"\n',
+                                                                       '[[guide]]\npath = "g.md"\n',
                                 f"app/node_modules/{name}/g.md": f"# {name}\n"}
         write(self.tmp, {**package("lib-z"), **package("lib-a"),
                          "guides/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/guides"\n'
-                                              '[[inscription]]\nid = "z"\npath = "g.md"\n[[inscription]]\nid = "a"\npath = "g.md"\n',
+                                              '[[guide]]\nid = "z"\npath = "g.md"\n[[guide]]\nid = "a"\npath = "g.md"\n',
                          "guides/g.md": "# guide\n",
                          "app/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/app"\n[[use]]\nfrom = "pkg:npm/lib-*"\n'
-                                           '[[use]]\nfrom = "../guides"\n[[inscription]]\npath = "own.md"\n',
+                                           '[[use]]\nfrom = "../guides"\n[[guide]]\npath = "own.md"\n',
                          "app/own.md": "# app\n"})
         refs = [d.ins.ref for d in resolve(load_workspace(self.tmp / "app")).decisions]
         self.assertEqual(refs, ["pkg:npm/lib-a#g", "pkg:npm/lib-z#g",                 # one entry: by id
@@ -544,9 +544,9 @@ class Daily(TempDir):
     def test_a_guide_for_a_package_is_an_ordinary_stela(self):
         """Guidance about a package, written by someone else, selects the package and its versions in `when`."""
         write(self.tmp, {"guides/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/guides"\n'
-                                              '[[inscription]]\nid = "x5"\npath = "g.md"\n'
+                                              '[[guide]]\nid = "x5"\npath = "g.md"\n'
                                               'when.deps = [{ purl = "pkg:npm/x", versions = ">=5|<6" }]\n'
-                                              '[[inscription]]\nid = "x4"\npath = "g.md"\n'
+                                              '[[guide]]\nid = "x4"\npath = "g.md"\n'
                                               'when.deps = [{ purl = "pkg:npm/x", versions = "<5" }]\n',
                          "guides/g.md": "# x\n",
                          "app/node_modules/x/package.json": '{"name": "x", "version": "5.2.0"}',
@@ -573,7 +573,7 @@ class Daily(TempDir):
                 [stela]
                 spec = "0.2"
                 id = "pkg:github/acme/team"
-                [[inscription]]
+                [[guide]]
                 id = "release"
                 kind = "skill"
                 path = "skills/release"
@@ -672,7 +672,7 @@ class Security(TempDir):
 
     def test_a_stela_cannot_link_outside_itself(self):
         write(self.tmp, {"secret": "key", "pkg/skills/s/SKILL.md": "---\nname: s\n---\n",
-                         "pkg/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:npm/pkg"\n[[inscription]]\nid = "s"\n'
+                         "pkg/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:npm/pkg"\n[[guide]]\nid = "s"\n'
                                            'kind = "skill"\npath = "skills/s"\n'})
         (self.tmp / "pkg/skills/s/key").symlink_to(self.tmp / "secret")
         with self.assertRaisesRegex(StelaError, "links outside the stela directory"):
@@ -776,7 +776,7 @@ class Security(TempDir):
     def test_checks_run_only_as_their_use_entry_allows(self):
         """Only the workspace's stela.toml runs a command: another stela's check runs with the tools and arguments
         of the [[use]] entry that brought it, and is skipped when that entry allows nothing (SPEC §10.1)."""
-        check = '[[inscription]]\nkind = "check"\npath = "c.yml"\ntool = "fake-lint"\nargs = ["--own"]\n'
+        check = '[[guide]]\nkind = "check"\npath = "c.yml"\ntool = "fake-lint"\nargs = ["--own"]\n'
         write(self.tmp, {
             "app/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/app"\n'
                               '[[use]]\nfrom = "pkg:npm/pkg-a"\nchecks.fake-lint = ["--from-use", "{files}"]\n'
@@ -805,8 +805,33 @@ class Security(TempDir):
         self.assertEqual(results["pkg:npm/pkg-a#c"].status, "passed")
         self.assertEqual(log.read_text(), "--from-use src/x.ts\n")   # the entry's arguments, never the package's
         for ref in ("pkg:github/acme/community#c", "pkg:github/acme/team#c"):
-            self.assertEqual((results[ref].status, results[ref].detail),
-                             ("skipped", "`fake-lint` is not in the checks of its [[use]] entry"))
+            self.assertEqual(results[ref].status, "skipped")
+            self.assertTrue(results[ref].detail.startswith("`fake-lint` is not in the checks of its [[use]] entry. "
+                                                           "To run them, add to the [[use]] entry with from = "),
+                            results[ref].detail)
+
+    def test_a_check_that_cannot_run_says_what_to_add(self):
+        """A source's checks for a tool its entry does not list are skipped, and the resolver writes the line that
+        lets them run, for a person to read; checks = {} skips them on purpose, quietly (D40)."""
+        check = '[[guide]]\nkind = "check"\npath = "c.yml"\ntool = "semgrep"\nargs = ["scan", "{files}"]\n'
+        write(self.tmp, {"org/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/org"\n' + check,
+                         "org/c.yml": "rules: []",
+                         "app/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/app"\n[[use]]\nfrom = "../org"\n'})
+        [warning] = load_workspace(self.tmp / "app").warnings
+        self.assertEqual(warning, 'pkg:github/acme/org has checks that run semgrep, but its [[use]] entry does not let '
+                                  'them run, so they are skipped. To run them, add to the [[use]] entry with from = '
+                                  '"../org": checks.semgrep = ["scan", "{files}"] (the arguments its stela suggests: '
+                                  'read them first, they run on this machine). To skip them on purpose, write checks = {}')
+        (self.tmp / "app/stela.toml").write_text('[stela]\nspec = "0.2"\nid = "pkg:github/acme/app"\n'
+                                                 '[[use]]\nfrom = "../org"\nchecks = {}\n')
+        self.assertEqual(load_workspace(self.tmp / "app").warnings, [])
+
+    def test_inscription_tables_are_now_guides(self):
+        """0.2.0-alpha.1 called a guide an inscription: a manifest that still does says the new name (D39)."""
+        write(self.tmp, {"stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/app"\n'
+                                       '[[inscription]]\npath = "a.md"\n', "a.md": "# A\n"})
+        with self.assertRaisesRegex(StelaError, r"\[\[inscription\]\] is now \[\[guide\]\]: rename the tables"):
+            load_stela(self.tmp / "stela.toml", "workspace")
 
     def test_a_spec_0_1_manifest_says_how_to_update(self):
         write(self.tmp, {"stela.toml": '[stela]\nspec = "0.1"\nid = "pkg:github/acme/app"\n'})
@@ -869,12 +894,12 @@ class Security(TempDir):
             id = "pkg:github/acme/app"
             [render]
             agents = ["agents-md", "claude", "cursor"]
-            [[inscription]]
+            [[guide]]
             id = "g"
             kind = "instructions"
             path = "g.md"
             load = "always"
-            [[inscription]]
+            [[guide]]
             id = "s"
             kind = "instructions"
             path = "s.md"
@@ -912,7 +937,7 @@ class Security(TempDir):
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         write(app, {"own.yml": "rules: []"})   # the workspace's own check may run any program it names
         manifest = app / "stela.toml"
-        manifest.write_text(manifest.read_text() + '\n[[inscription]]\nid = "own"\nkind = "check"\npath = "own.yml"\n'
+        manifest.write_text(manifest.read_text() + '\n[[guide]]\nid = "own"\nkind = "check"\npath = "own.yml"\n'
                                                    'tool = "semgrep"\nargs = ["{files}"]\n')
         old_path = os.environ["PATH"]
         os.environ["PATH"] = f"{fake.parent}{os.pathsep}{old_path}"
@@ -931,8 +956,8 @@ class Security(TempDir):
         write(self.tmp, {"secret": "key", "lib/x.md": "x", "lib/fx/a.txt": "a",
                          "lib/e.toml": '[eval]\nfixture = "fx"\nprompt = "p"\n',
                          "lib/stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/lib"\n'
-                                           '[[inscription]]\nid = "x"\nkind = "instructions"\npath = "x.md"\n'
-                                           '[[inscription]]\nid = "e"\nkind = "eval"\npath = "e.toml"\ncovers = ["x"]\n'})
+                                           '[[guide]]\nid = "x"\nkind = "instructions"\npath = "x.md"\n'
+                                           '[[guide]]\nid = "e"\nkind = "eval"\npath = "e.toml"\ncovers = ["x"]\n'})
         (self.tmp / "lib/fx/key").symlink_to(self.tmp / "secret")
         with self.assertRaisesRegex(StelaError, "the fixture reaches outside the stela directory"):
             run_evals(load_workspace(self.tmp / "lib"), "true")
@@ -966,7 +991,7 @@ class Rendering(TempDir):
         self.assertEqual((app / "AGENTS.md").read_text(), first)
 
     def test_sync_reports_only_what_changed(self):
-        write(self.tmp, {"stela.toml": MANIFEST + '[[inscription]]\npath = "api.md"\nwhen.paths = ["src/{api,web}/**"]\n',
+        write(self.tmp, {"stela.toml": MANIFEST + '[[guide]]\npath = "api.md"\nwhen.paths = ["src/{api,web}/**"]\n',
                          "api.md": "# API\n"})
         first = sync(load_workspace(self.tmp))
         self.assertIn("wrote AGENTS.md", first)
@@ -991,14 +1016,14 @@ class Rendering(TempDir):
             [stela]
             spec = "0.2"
             id = "pkg:github/acme/team-stela"
-            [[inscription]]
+            [[guide]]
             path = "vue.md"
             when.paths = ["**/*.vue"]
-            [[inscription]]
+            [[guide]]
             path = "perf.md"
             load = "on-demand"
             when.paths = ["**/*.vue"]
-            [[inscription]]
+            [[guide]]
             path = "review.md"
             when.tasks = ["review"]
         """, "team/vue.md": "Use <script setup>.\n", "team/perf.md": "# Perf\n", "team/review.md": "# Review\n"})
@@ -1048,7 +1073,7 @@ class Rendering(TempDir):
             [stela]
             spec = "0.2"
             id = "pkg:github/acme/org-stela"
-            [[inscription]]
+            [[guide]]
             id = "principles"
             kind = "instructions"
             path = "principles.md"
@@ -1161,7 +1186,7 @@ class Rendering(TempDir):
         # A repository that reads only its own guidance has nothing to install, and is told nothing about it.
         own = self.tmp / "own"
         write(own, {"stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/own"\n'
-                                  '[[inscription]]\npath = "a.md"\n[[inscription]]\nid = "s"\npath = "s.md"\n'
+                                  '[[guide]]\npath = "a.md"\n[[guide]]\nid = "s"\npath = "s.md"\n'
                                   'when.paths = ["src/**"]\n',
                     "a.md": "# A\n", "s.md": "# S\n"})
         sync(load_workspace(own))

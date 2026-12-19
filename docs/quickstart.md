@@ -41,17 +41,17 @@ Return errors as `application/problem+json` with `type`, `title` and `status`. N
 spec = "0.2"
 id = "pkg:github/your-org/hello-service"
 
-[[inscription]]                       # every agent, every file
+[[guide]]                       # every agent, every file
 path = "docs/agents/architecture.md"
 description = "How this service is put together"
 
-[[inscription]]
+[[guide]]
 path = "docs/agents/api-errors.md"
 description = "API errors use application/problem+json"
 when.paths = ["src/api/**"]           # only while editing the HTTP API
 ```
 
-The `id` is a [package URL](https://github.com/package-url/purl-spec) that names your repository. Each `[[inscription]]` is one unit of guidance: a `path`, a one-line `description`, and a `when` if it applies only to some files. Its name comes from the file name (`api-errors`), and its text goes to every agent; the [`stela.toml` reference](stela-toml.md) explains the rest.
+The `id` is a [package URL](https://github.com/package-url/purl-spec) that names your repository. Each `[[guide]]` is one unit of guidance: a `path`, a one-line `description`, and a `when` if it applies only to some files. Its name comes from the file name (`api-errors`), and its text goes to every agent; the [`stela.toml` reference](stela-toml.md) explains the rest.
 
 ## 3. Sync
 

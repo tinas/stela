@@ -5,28 +5,28 @@ lock-version = 2
 id = "pkg:npm/@acme/ui-kit"
 from = "pkg:npm/@acme/*"
 version = "2.0.0"
-digest = "sha256:93e143d57213e88fd4c91e78aa754f8f945da325418478dbab647a37abd07ba0"
-inscriptions = ["index", "select-items", "select-filter"]
+digest = "sha256:46d386fea079df29df7054bd91fa2c85fa2bd580f273d912ef7a12ae4eeb8d11"
+guides = ["index", "select-items", "select-filter"]
 
 [[source]]
 id = "pkg:github/acme/community-guides"
 from = "../../shared/community-guides"
-digest = "sha256:30c18b4dddd2471cf97ab782871e010e18cf79fa8b90501a74c0f3f5ad1a61b4"
-inscriptions = ["tanstack-query-keys", "tanstack-migrate-v4-v5", "ag-grid-single-entry", "spring-boot-patterns", "arrow-memory"]
+digest = "sha256:0babd4a10d348cd0c267629e3ea029b499663765bf594b2e1082d0c5c7a9eac4"
+guides = ["tanstack-query-keys", "tanstack-migrate-v4-v5", "ag-grid-single-entry", "spring-boot-patterns", "arrow-memory"]
 
 [[source]]
 id = "pkg:github/acme/org-stela"
 from = "../../shared/org-stela"
-digest = "sha256:b94a21e5d0536de7c074d7c3a1eb6abc5636fd05e37bd53782c797efccada430"
-inscriptions = ["principles", "no-secrets", "review"]
+digest = "sha256:1c325da2976a1bde3f3078f638b43d19f9c03ebbb9ecf8e80a046e960a147e28"
+guides = ["principles", "no-secrets", "review"]
 
 [[source]]
 id = "pkg:github/acme/frontend-stela"
 from = "../../shared/frontend-stela"
-digest = "sha256:80f4354bd601f04feb91d43afee87f763b11780e8d32e774e2aa4d50fb58f55f"
-inscriptions = ["vue", "e2e", "no-fixed-waits"]
+digest = "sha256:e830097c74406ff0e893824fa0d8c6eb46e6d3bd35993ddf4010b2e67206f724"
+guides = ["vue", "e2e", "no-fixed-waits"]
 
 [[source]]
 id = "pkg:github/acme/campaign-dashboard"
-digest = "sha256:f8e96d5cc9514dd30e1610441187b5d80df00d31ab2ffe2ba5a71c0acaaa33a9"
-inscriptions = ["module-architecture", "query-conventions"]
+digest = "sha256:1e0f3fd0946aa69540b599eb4b8ac8afb4c94c8088844e3f9d3f9e94834db41a"
+guides = ["module-architecture", "query-conventions"]

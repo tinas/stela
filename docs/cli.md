@@ -23,7 +23,7 @@ Errors in a manifest, a lock file or a repository print `error: …` and exit wi
 stela resolve [path] [--task TASK] [--json]
 ```
 
-Lists the active inscriptions for a file and/or task, from general to specific, with the reason each one applies, and the excluded ones with the reason they do not. `path` is relative to the current directory or to the workspace root. `TASK` is `feature`, `fix`, `refactor`, `test`, `review`, `upgrade`, `docs`, or an extension task with a dot. With `--json`, the same as JSON. Exits with 1 when the inscriptions contain an error, such as an override of a locked inscription.
+Lists the active guides for a file and/or task, from general to specific, with the reason each one applies, and the excluded ones with the reason they do not. `path` is relative to the current directory or to the workspace root. `TASK` is `feature`, `fix`, `refactor`, `test`, `review`, `upgrade`, `docs`, or an extension task with a dot. With `--json`, the same as JSON. Exits with 1 when the guides contain an error, such as an override of a locked guide.
 
 ## facts
 
@@ -111,7 +111,7 @@ Shows how guidance changed since `REF` (default `HEAD`): every stela that was ad
 stela validate PATH
 ```
 
-Loads one `stela.toml` (or the directory that holds it) and reports its inscriptions and labels, or the first error. It does not guess what the stela is for: it checks it for every role it can have, as a repository's own stela, which reads both halves of the file ([SPEC §4.1](../SPEC.md#41-what-a-stela-publishes-and-how-its-repository-reads)), and as a source others use, which reads its labels. It exits with 1 when an inscription's text contains hidden characters, because such text is never delivered where another repository uses the stela. Library and organization authors run it before publishing.
+Loads one `stela.toml` (or the directory that holds it) and reports its guides and labels, or the first error. It does not guess what the stela is for: it checks it for every role it can have, as a repository's own stela, which reads both halves of the file ([SPEC §4.1](../SPEC.md#41-what-a-stela-publishes-and-how-its-repository-reads)), and as a source others use, which reads its labels. It exits with 1 when a guide's text contains hidden characters, because such text is never delivered where another repository uses the stela. Library and organization authors run it before publishing.
 
 ## GitHub Action
 

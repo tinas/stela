@@ -13,4 +13,4 @@ How an organization moves from hand-kept agent files to Stela. Each step is usef
 
 ## Memory systems
 
-Some teams keep an agent memory, such as a vault of notes that agents read and update. It works well with Stela: the memory is where knowledge is learned quickly and locally, and Stela is where it is published, versioned and tested. When a note proves generally useful, open a pull request that turns it into an inscription in the stela of whoever owns the subject, with an eval.
+Some teams keep an agent memory, such as a vault of notes that agents read and update. It works well with Stela: the memory is where knowledge is learned quickly and locally, and Stela is where it is published, versioned and tested. When a note proves generally useful, open a pull request that turns it into a guide in the stela of whoever owns the subject, with an eval.

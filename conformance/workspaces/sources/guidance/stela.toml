@@ -2,7 +2,7 @@
 spec = "0.2"
 id = "pkg:github/acme/guidance"
 
-[[inscription]]
+[[guide]]
 path = "rules.md"
 
 [[label]]                                 # what this source says about other stelas

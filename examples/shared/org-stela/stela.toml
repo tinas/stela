@@ -5,11 +5,11 @@ spec = "0.2"
 id = "pkg:github/acme/org-stela"
 description = "Acme engineering principles and security policy"
 
-[[inscription]]
+[[guide]]
 path = "principles.md"
 description = "Engineering principles"
 
-[[inscription]]
+[[guide]]
 kind = "check"
 path = "checks/no-secrets.yml"
 description = "No credentials in source"
@@ -17,7 +17,7 @@ tool = "semgrep"
 args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 locked = true
 
-[[inscription]]
+[[guide]]
 path = "review.md"
 description = "Code review checklist"
 when.tasks = ["review"]

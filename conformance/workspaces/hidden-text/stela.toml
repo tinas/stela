@@ -8,7 +8,7 @@ from = "pkg:npm/pkg-h"
 [[use]]
 from = "pkg:npm/pkg-v"
 
-[[inscription]]
+[[guide]]
 id = "own"
 kind = "instructions"
 path = "g.md"

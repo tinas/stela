@@ -29,7 +29,7 @@ Then list it in a `stela.toml` at the package root ([every key](stela-toml.md)).
 spec = "0.2"
 id = "pkg:npm/@acme/ui-kit"
 
-[[inscription]]
+[[guide]]
 path = "agents/index.md"      # its id is "index", from the file name
 description = "Ac* component index and prop conventions"
 when.paths = ["**/*.vue"]     # or when.imports = ["pkg:npm/@acme/ui-kit"]: only files that import it
@@ -50,12 +50,12 @@ Content you already ship, such as an Agent Skills folder or bundled docs, stays 
 | Go | the module root | the module zip includes it |
 | Dart, Flutter | the package root | `dart pub publish` includes it |
 
-[Ecosystems](ecosystems.md) has the details for each. Validate before you publish. The finished example also has the eval from step 3 and a check (below), so it lists three inscriptions:
+[Ecosystems](ecosystems.md) has the details for each. Validate before you publish. The finished example also has the eval from step 3 and a check (below), so it lists three guides:
 
 <!-- doctest: cwd=examples/dashboards/campaign-dashboard/node_modules/@acme/ui-kit -->
 ```console
 $ stela validate .
-ok  pkg:npm/@acme/ui-kit  3 inscription(s): check, eval, instructions
+ok  pkg:npm/@acme/ui-kit  3 guide(s): check, eval, instructions
 ```
 
 `stela validate` also fails on text that a resolver would refuse to deliver, such as invisible Unicode characters.
@@ -88,7 +88,7 @@ not-regex = ':options='
 List it in `stela.toml`, and say which guide it tests:
 
 ```toml
-[[inscription]]
+[[guide]]
 kind = "eval"
 path = "agents/evals/select-filter.toml"
 covers = ["index"]            # the eval's agent gets this guide, and a failure names it
@@ -131,10 +131,10 @@ You can also show it with a badge: [![agent guidance: stela](https://img.shields
 
 Users trust you with text that reaches an agent acting with their permissions, so the protocol keeps that text to what it says it is ([security](security.md)):
 
-- A **check** in your stela supplies a linter configuration, such as a Semgrep rule. Only a user's own `stela.toml` names a command: each user decides whether the tool runs, and with which arguments, in `checks` on the `[[use]]` entry that names your package. The `args` you write are what your own repository runs; a user's resolver ignores them:
+- A **check** in your stela supplies a linter configuration, such as a Semgrep rule. Only a user's own `stela.toml` names a command: each user decides whether the tool runs, and with which arguments, in `checks` on the `[[use]]` entry that names your package. The `args` you write are what your own repository runs; a user's resolver does not run them, and shows them to the user as a suggestion to read and copy:
 
   ```toml
-  [[inscription]]
+  [[guide]]
   kind = "check"
   path = "agents/checks/select-items.yml"
   description = "AcSelect takes :items, not :options"
@@ -143,6 +143,7 @@ Users trust you with text that reaches an agent acting with their permissions, s
   when.paths = ["**/*.vue"]
   ```
 - Your **evals** run in your CI, never on a user's machine unless they ask for them by name.
+- Your **own repository's agents** can read your organization's guidance too: add `[[use]]` entries to the same `stela.toml`. They apply only in your repository. A user's resolver ignores them, as npm ignores a dependency's `devDependencies`, so your users never inherit your sources.
 - You cannot **lock** or **override** anything: a package's stela only adds guidance. Users who list their own organization's and team's sources after yours see those win a conflict, and their repository's own rules always come last.
 - Text with **hidden characters** is not delivered. Instructions to disable checks, run scripts or fetch URLs are a red flag too: a labeler your users follow can mark a stela that has them `suspicious`, which excludes it.
 

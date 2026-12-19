@@ -42,8 +42,8 @@ def lock_delta(old: str | None, new: str | None) -> list[tuple[str, str]]:
             out.append((sid, f"commit {str(b.get('commit'))[:12]} → {str(e.get('commit'))[:12]}"))
         elif b.get("digest") != e.get("digest"):
             out.append((sid, "content changed" + (" under the same version" if e.get("version") else "")))
-        elif b.get("inscriptions") != e.get("inscriptions"):
-            out.append((sid, "inscriptions changed"))
+        elif b.get("guides") != e.get("guides"):
+            out.append((sid, "guides changed"))
     out += [(sid, f"removed ({named(b)})") for sid, b in before.items() if sid not in after]
     return out
 

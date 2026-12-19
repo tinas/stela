@@ -38,8 +38,8 @@ flowchart LR
 | Word | Meaning |
 |---|---|
 | **stela** | A folder with a `stela.toml` and the files it lists. An organization, a team, a library or a repository owns one. |
-| **inscription** | One unit of guidance in a stela: `instructions` (Markdown), a `skill`, a `check` (a linter configuration) or an `eval`. |
-| **source** | How a stela is reached: the **workspace** itself, or through a `from` in `[[use]]`: a repository or folder (**use**), or a package's own stela (**package**). A community guide for a package is an ordinary stela. Nothing else is read. |
-| **precedence** | The order of declaration, as in CSS: `[[use]]` entries in order, the workspace's own inscriptions last. The later one wins a conflict. |
+| **guide** | One unit of guidance in a stela: `instructions` (Markdown), a `skill`, a `check` (a linter configuration) or an `eval`. |
+| **source** | How a stela is reached: the **workspace** itself, or through a `from` in `[[use]]`: a repository or folder (**use**), or a package's own stela (**package**). Community guides for a package live in an ordinary stela. Nothing else is read. |
+| **precedence** | The order of declaration, as in CSS: `[[use]]` entries in order, the workspace's own guides last. The later one wins a conflict. |
 | **facts** | What selection runs on: installed dependencies, the file's path and imports, and the task. |
 | **resolver** | A program that reads stelas and delivers them, such as the reference resolver `stela`. |

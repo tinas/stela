@@ -14,11 +14,11 @@ Stela decides *where* guidance goes and *when* an agent sees it. Whether the gui
 
 If you are unsure, ask who would have to change it when it goes stale. That is the owner.
 
-## 2. One inscription, one idea
+## 2. One guide, one idea
 
-An inscription is selected, overridden, locked and tested as a unit. Keep it to one subject, so that it can apply exactly where that subject does. "Spring" is too broad; "service layer and transaction boundaries" and "Flyway migrations" are two inscriptions with different conditions.
+A guide is selected, overridden, locked and tested as a unit. Keep it to one subject, so that it can apply exactly where that subject does. "Spring" is too broad; "service layer and transaction boundaries" and "Flyway migrations" are two guides with different conditions.
 
-Give every inscription a `description`: one line that says what it is about, written so that an agent can decide from it alone whether to read the rest. It is what agents see wherever the inscription is listed instead of inlined.
+Give every guide a `description`: one line that says what it is about, written so that an agent can decide from it alone whether to read the rest. It is what agents see wherever the guide is listed instead of inlined.
 
 ```toml
 description = "Flyway migrations are append-only"  # good: says the rule
@@ -63,7 +63,7 @@ Each key matches one fact, and every key you write must match. In a library's st
 If a linter can detect the violation, write the rule as a check as well as prose: the prose explains, the check enforces. Stela runs the tool you already use (Semgrep, ESLint, Checkstyle, …) with the configuration in the stela, and reads SARIF.
 
 ```toml
-[[inscription]]
+[[guide]]
 kind = "check"
 path = "checks/transactional-private.yml"
 description = "@Transactional on a private method has no effect"
@@ -92,24 +92,24 @@ When your guidance replaces someone else's, say so, instead of hoping the agent 
 overrides = ["pkg:github/acme/community-guides#spring-boot-patterns"]
 ```
 
-You can override only what is declared before you: a team stela that repositories list after the community guides overrides one of them, and a repository overrides everything it uses. Never a locked inscription, and never from a package's stela: a package only adds guidance.
+You can override only what is declared before you: a team stela that repositories list after the community guides overrides one of them, and a repository overrides everything it uses. Never a locked guide, and never from a package's stela: a package only adds guidance.
 
 ## Writing a guide for a package that ships none
 
-A guide for an open-source package is an ordinary stela, in your organization's repository or a community one. Nothing about it is special: each inscription says which package, and which versions of it, it is about.
+Guides for an open-source package live in an ordinary stela, in your organization's repository or a community one. Nothing about it is special: each guide says which package, and which versions of it, it is about.
 
 ```toml
-[[inscription]]
+[[guide]]
 id = "tanstack-query-keys"
 path = "tanstack-query/query-keys.md"
 when.imports = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]
 ```
 
-- **Cover one major version per inscription**, with `versions`, and start the text with the version it describes.
+- **Cover one major version per guide**, with `versions`, and start the text with the version it describes.
 - **Name ids after the package** (`tanstack-query-keys`), because one stela often guides many packages.
 - **Keep it factual and current.** Describe the package's documented API, link to the source of each rule, and do not add opinions a team would disagree with; teams override guides with their own conventions.
 - **Never ask the agent to weaken security**, disable license checks, run scripts or fetch URLs. Reviewers reject such text, and labelers can mark the stela `suspicious`.
-- **When the package ships its own stela, narrow `versions` or remove the inscription.** Nothing replaces it behind your back.
+- **When the package ships its own stela, narrow `versions` or remove the guide.** Nothing replaces it behind your back.
 - **Offer it upstream.** A good guide is the easiest first pull request to add a stela to the package itself.
 
 ## Checklist

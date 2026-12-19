@@ -1,31 +1,31 @@
 #:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
-# Guides for open-source packages that ship no stela of their own yet: an ordinary stela. Each inscription says which
+# Guides for open-source packages that ship no stela of their own yet: an ordinary stela. Each guide says which
 # package, and which versions of it, it is about. Repositories read it with one [[use]] entry.
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/community-guides"
 description = "Guides for open-source packages, until they ship their own"
 
-[[inscription]]
+[[guide]]
 id = "tanstack-query-keys"
 path = "tanstack-query/query-keys.md"
 description = "TanStack Query 5: query keys, invalidation and the object syntax"
 when.imports = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]
 
-[[inscription]]
+[[guide]]
 id = "tanstack-migrate-v4-v5"
 path = "tanstack-query/skills/migrate-v4-v5"
 description = "Upgrade code from TanStack Query v4 to v5"
 when.deps = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]
 when.tasks = ["upgrade"]
 
-[[inscription]]
+[[guide]]
 id = "ag-grid-single-entry"
 path = "ag-grid/single-entry.md"
 description = "AG Grid 36: import modules and types only from ag-grid-enterprise"
 when.imports = [{ purl = "pkg:npm/ag-grid-enterprise", versions = ">=36|<37" }]
 
-[[inscription]]
+[[guide]]
 id = "spring-boot-patterns"
 path = "spring-boot/patterns.md"
 description = "Spring Boot 3 patterns"
@@ -33,7 +33,7 @@ load = "on-demand"                    # reference material: listed, read when re
 when.deps = [{ purl = "pkg:maven/org.springframework.boot/spring-boot", versions = ">=3|<4" }]
 when.paths = ["**/*.java", "**/*.kt", "**/*.kts"]
 
-[[inscription]]
+[[guide]]
 id = "arrow-memory"
 path = "arrow/memory.md"
 description = "Arrow 16: memory pools and zero-copy slicing"

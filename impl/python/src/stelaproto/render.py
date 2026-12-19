@@ -7,7 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .core import Inscription, Stela, StelaError, slug
+from .core import Guide, Stela, StelaError, slug
 from .resolve import Decision, Workspace, lock_entries, lock_changes, render_lock, resolve
 
 BEGIN, END = "<!-- stela:begin -->", "<!-- stela:end -->"
@@ -41,7 +41,7 @@ def expand_braces(glob: str) -> list[str]:
     return [g for alt in alts for g in expand_braces(head + alt + tail)]
 
 
-def _location(ws: Workspace, ins: Inscription) -> str:
+def _location(ws: Workspace, ins: Guide) -> str:
     """Workspace-relative path an agent can open (SPEC §9)."""
     s = ins.stela
     if s.source == "workspace":
@@ -51,12 +51,12 @@ def _location(ws: Workspace, ins: Inscription) -> str:
     return rel + ("/SKILL.md" if ins.kind == "skill" else "")
 
 
-def _inlined(ins: Inscription) -> bool:
-    """Whether a scoped rule file holds the inscription's text, rather than a pointer to it."""
+def _inlined(ins: Guide) -> bool:
+    """Whether a scoped rule file holds the guide's text, rather than a pointer to it."""
     return ins.load == "always" and ins.kind == "instructions"
 
 
-def _rule_name(target: str, ins: Inscription) -> str:
+def _rule_name(target: str, ins: Guide) -> str:
     return f"stela-{slug(ins.ref).lower()}{TARGET_SUFFIX[target]}"
 
 
@@ -86,13 +86,13 @@ def missing_guidance(root: Path) -> list[str]:
     return sorted(p for p in named if not (root / p).is_file())
 
 
-def _stela_targets(ws: Workspace) -> dict[str, Inscription]:
-    """`.stela/<slug>/<path>`, as a delivered text points to it, -> the inscription of another stela it copies."""
+def _stela_targets(ws: Workspace) -> dict[str, Guide]:
+    """`.stela/<slug>/<path>`, as a delivered text points to it, -> the guide of another stela it copies."""
     out = {}
     for s in ws.stelas:
         if s.source == "workspace":
             continue
-        for ins in s.inscriptions:
+        for ins in s.guides:
             if ins.kind != "eval" and not ins.hidden:   # hidden text is never delivered (SPEC §10.7)
                 out[_location(ws, ins)] = ins
     return out
@@ -132,8 +132,8 @@ def materialize(ws: Workspace, texts: list[str], skip: set[str] | frozenset = fr
     return len(wanted)
 
 
-def _read(ins: Inscription) -> str:
-    """The text of an inscription, made unable to end a generated block (SPEC §9): a guide that contained
+def _read(ins: Guide) -> str:
+    """The text of a guide, made unable to end a generated block (SPEC §9): a guide that contained
     `<!-- stela:end -->` would otherwise leave the rest of its text in AGENTS.md as if a person had written it."""
     text = (ins.abspath / "SKILL.md" if ins.kind == "skill" else ins.abspath).read_text(encoding="utf-8")
     return text.strip().replace("<!-- stela:", "<!-- (quoted) stela:") + "\n"
@@ -150,14 +150,14 @@ def demote(md: str, levels: int = 3) -> str:
     return "\n".join(out)
 
 
-def _source(ins: Inscription) -> str:
+def _source(ins: Guide) -> str:
     s = ins.stela
     return (f"`{ins.ref}` · {s.source}" + (f" {s.version}" if s.version else "") + (" · locked" if ins.locked else "")
             + "".join(f" · labeled {value} by {by}" for value, by, _ in s.labels))
 
 
-def tokens_of(ins: Inscription) -> int:
-    """An estimate of the inscription's size: about four characters per token."""
+def tokens_of(ins: Guide) -> int:
+    """An estimate of the guide's size: about four characters per token."""
     return max(1, len(_read(ins)) // 4)
 
 
@@ -292,7 +292,7 @@ def _current_lock(ws: Workspace) -> str | None:
     return path.read_text(encoding="utf-8") if path.is_file() else None
 
 
-def _skill_name(ins: Inscription) -> str:
+def _skill_name(ins: Guide) -> str:
     """The `name` in SKILL.md's front matter, which Agent Skills requires to match the directory name."""
     text = (ins.abspath / "SKILL.md").read_text(encoding="utf-8")
     head = re.match(r"^---[ \t]*\n(.*?)\n---", text, re.S)
@@ -439,7 +439,7 @@ def sync(ws: Workspace, frozen: bool = False) -> list[str]:
 
 
 def eval_context(stela: Stela, covers: list[str]) -> str:
-    """AGENTS.md content for an eval workspace: the covered inscriptions, inlined (SPEC §5.2)."""
+    """AGENTS.md content for an eval workspace: the covered guides, inlined (SPEC §5.2)."""
     parts = [BEGIN, f"<!-- {MARK} for an eval. -->", "## Stela context", ""]
     for ins_id in covers:
         ins = stela.get(ins_id)

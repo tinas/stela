@@ -179,14 +179,14 @@ id = "pkg:github/acme/app"
 '''
 
 [[invalid]]
-name = "inscription path escapes the stela directory"
+name = "guide path escapes the stela directory"
 source = "workspace"
 files = ["x.md"]
 manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "../x.md"
@@ -200,7 +200,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "memory"
 path = "x.md"
@@ -214,7 +214,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "check"
 path = "x.yml"
@@ -222,14 +222,14 @@ tool = "./run.sh"
 '''
 
 [[invalid]]
-name = "inscription id with invalid characters"
+name = "guide id with invalid characters"
 source = "workspace"
 files = ["x.md"]
 manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "X Y"
 kind = "instructions"
 path = "x.md"
@@ -243,7 +243,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "x.md"
@@ -257,7 +257,7 @@ files = ["x.md"]
 manifest = '''
 [stela]
 spec = "0.2"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "x.md"
@@ -271,7 +271,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "e"
 kind = "eval"
 path = "e.toml"
@@ -284,7 +284,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:npm/a"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "missing.md"
@@ -298,7 +298,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:npm/a"
-[[inscription]]
+[[guide]]
 id = "s"
 kind = "skill"
 path = "skills/s"
@@ -312,7 +312,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "x.md"
@@ -327,7 +327,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "x.md"
@@ -342,7 +342,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/guides"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "x.md"
@@ -418,29 +418,29 @@ packages = ["pkg:npm/@acme/*"]
 '''
 
 [[invalid]]
-name = "tool on an inscription that is not a check"
+name = "tool on a guide that is not a check"
 source = "workspace"
 files = ["x.md"]
 manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 path = "x.md"
 tool = "semgrep"
 '''
 
 [[invalid]]
-name = "two inscriptions whose ids both default to the same file name"
+name = "two guides whose ids both default to the same file name"
 source = "workspace"
 files = ["a/notes.md", "b/notes.md"]
 manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:github/acme/app"
-[[inscription]]
+[[guide]]
 path = "a/notes.md"
-[[inscription]]
+[[guide]]
 path = "b/notes.md"
 '''
 
@@ -452,7 +452,7 @@ manifest = '''
 [stela]
 spec = "0.2"
 id = "pkg:npm/a"
-[[inscription]]
+[[guide]]
 id = "x"
 kind = "instructions"
 path = "x.md"
@@ -536,7 +536,7 @@ workspace = "conformance/workspaces/monorepo"
 "pkg:github/acme/monorepo-web#api" = "scoped packages/web/src/api/**"
 
 [[case]]
-name = "Trust: only packages a [[use]] from names; a guide for a package is an ordinary stela; declaration order"
+name = "Trust: only packages a [[use]] from names; guides for a package live in an ordinary stela; declaration order"
 workspace = "conformance/workspaces/trust"
 path = "src/app.ts"
 active = [
@@ -583,9 +583,9 @@ active = ["pkg:npm/pkg-ok#usage", "pkg:github/acme/unreadable-package#own"]
 # Workspaces whose resolution must report an error (SPEC §3.8, §7.5), whether while loading or while resolving.
 
 [[error]]
-name = "Overriding a locked inscription"
+name = "Overriding a locked guide"
 workspace = "conformance/workspaces/override-locked/app"
 
 [[error]]
-name = "Overriding an inscription declared later (of higher precedence)"
+name = "Overriding a guide declared later (of higher precedence)"
 workspace = "conformance/workspaces/override-higher/app"

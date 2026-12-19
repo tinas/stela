@@ -24,7 +24,7 @@ Acme runs dozens of Spring Boot services, a handful of Vue dashboards, and its o
 spec = "0.2"
 id = "pkg:npm/@acme/ui-kit"
 
-[[inscription]]                         # one unit of guidance
+[[guide]]                         # one unit of guidance
 path = "agents/index.md"                # "Pass choices to AcSelect with :items. The options prop was removed in 2.0."
 description = "Ac* component index and prop conventions"
 when.paths = ["**/*.vue"]               # only for Vue files
@@ -55,7 +55,7 @@ checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--q
 from = "pkg:github/acme/frontend-stela@v1.2.0"
 checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 
-# Notes about this dashboard alone follow as [[inscription]] tables, as in the library's stela above.
+# Notes about this dashboard alone follow as [[guide]] tables, as in the library's stela above.
 ```
 
 Sources are read in order, and the later one wins a conflict, as stylesheets do in CSS: what others wrote first, Acme's own last, and the dashboard's own notes after everything. In [examples/](examples/), the shared stelas are folders next to the apps, so each `from` there is a path such as `../../shared/org-stela`, with the purl above in a comment.
@@ -179,21 +179,21 @@ A library ships its stela in its package, in every ecosystem Stela reads, and ea
 | Dart, Flutter | at the package root | `pubspec.lock` |
 | Conan | (planned; use a community or team guide) | `conan.lock` |
 
-A library that already ships Agent Skills or docs in its package lists them in a `stela.toml`, without moving them. For open-source packages that ship nothing yet, anyone can write a guide as an ordinary stela, each part naming its package and versions in `when.imports`, the way DefinitelyTyped does for TypeScript types. [docs/ecosystems.md](docs/ecosystems.md) covers each ecosystem.
+A library that already ships Agent Skills or docs in its package lists them in a `stela.toml`, without moving them. For open-source packages that ship nothing yet, anyone can write guides in an ordinary stela, each naming its package and versions in `when.imports`, the way DefinitelyTyped does for TypeScript types. [docs/ecosystems.md](docs/ecosystems.md) covers each ecosystem.
 
 
 ## For library authors
 
-Your users' agents keep writing the API you removed two versions ago, and you cannot edit their `AGENTS.md`. Put a `stela.toml` next to your guidance and publish it with your package: at the package root for npm, Go, Cargo and Dart, under `META-INF/stela/` in a jar, inside your import package for PyPI. It needs two tables, `[stela]` and `[[inscription]]` ([SPEC.md, Part I](SPEC.md#part-i-writing-a-stela)). Every app that names your package in a `[[use]]` `from` then gets the guidance for the version it installed, selected for the files it applies to, in every agent it uses. Your stela can never run code on its machines: it supplies text and configuration, nothing else. [docs/library-authors.md](docs/library-authors.md) takes you through it.
+Your users' agents keep writing the API you removed two versions ago, and you cannot edit their `AGENTS.md`. Put a `stela.toml` next to your guidance and publish it with your package: at the package root for npm, Go, Cargo and Dart, under `META-INF/stela/` in a jar, inside your import package for PyPI. It needs two tables, `[stela]` and `[[guide]]` ([SPEC.md, Part I](SPEC.md#part-i-writing-a-stela)). Every app that names your package in a `[[use]]` `from` then gets the guidance for the version it installed, selected for the files it applies to, in every agent it uses. Your stela can never run code on its machines: it supplies text and configuration, nothing else. [docs/library-authors.md](docs/library-authors.md) takes you through it.
 
 ## The model
 
 | Word | Meaning |
 |---|---|
 | **stela** | A folder with a `stela.toml` and the files it lists. An organization, a team, a library or a repository owns one. |
-| **inscription** | One unit of guidance in a stela: `instructions` (Markdown), a `skill` ([Agent Skills](https://agentskills.io)), a `check` (a linter configuration) or an `eval`. |
-| **source** | How a stela is reached: the **workspace** itself, or through a `from` in `[[use]]`: a repository or folder (**use**), or an installed package's own stela (**package**). Guides that others write for a package are ordinary stelas. Nothing else is read. |
-| **precedence** | The order of declaration, as in CSS: the `[[use]]` entries in order, then the workspace's own inscriptions. When guidance conflicts, the later one wins. |
+| **guide** | One unit of guidance in a stela: `instructions` (Markdown), a `skill` ([Agent Skills](https://agentskills.io)), a `check` (a linter configuration) or an `eval`. |
+| **source** | How a stela is reached: the **workspace** itself, or through a `from` in `[[use]]`: a repository or folder (**use**), or an installed package's own stela (**package**). Guides that others write for a package live in ordinary stelas. Nothing else is read. |
+| **precedence** | The order of declaration, as in CSS: the `[[use]]` entries in order, then the workspace's own guides. When guidance conflicts, the later one wins. |
 | **facts** | What selection runs on: the installed dependencies as [purls](https://github.com/package-url/purl-spec), the file's path and imports, and the task. Reading facts is the only ecosystem-specific part. |
 
 If you have used a package manager, you already know how it fits together:

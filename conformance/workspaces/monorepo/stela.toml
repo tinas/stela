@@ -5,7 +5,7 @@ id = "pkg:github/acme/monorepo"
 [[use]]
 from = "./packages/web"      # a folder of this repository; a stela.toml nobody declares is never read
 
-[[inscription]]
+[[guide]]
 id = "root"
 kind = "instructions"
 path = "g.md"

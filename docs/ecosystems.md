@@ -126,7 +126,7 @@ Generate it before `stela sync` everywhere, CI included, so that every machine r
 SQL, shell scripts, Terraform, Dockerfiles and configuration files have no dependencies to read, and that is fine. Selection still has the file's path and the task:
 
 ```toml
-[[inscription]]
+[[guide]]
 id = "migrations"
 kind = "instructions"
 path = "migrations.md"
@@ -146,7 +146,7 @@ Some packages already ship guidance in their own format, such as Agent Skills in
 spec = "0.2"
 id = "pkg:npm/@acme/query"
 
-[[inscription]]
+[[guide]]
 path = "skills/fetching"            # the existing skills/fetching/SKILL.md: a skill named "fetching"
 when.imports = ["pkg:npm/@acme/query"]
 ```

@@ -5,6 +5,6 @@ id = "pkg:github/acme/unreadable-package"
 [[use]]
 from = "pkg:npm/pkg-*"
 
-[[inscription]]
+[[guide]]
 id = "own"
 path = "g.md"

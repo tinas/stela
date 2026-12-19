@@ -234,16 +234,16 @@ def cmd_validate(args) -> int:
     s = loaded[-1]
     for w in dict.fromkeys(w for one in loaded for w in one.warnings):
         print(f"warning: {w}", file=sys.stderr)
-    hidden = [i for i in s.inscriptions if i.hidden]
+    hidden = [i for i in s.guides if i.hidden]
     for i in hidden:
         print(f"error: {i.ref}: {i.hidden}; it is never delivered where another repository uses this stela",
               file=sys.stderr)
     if hidden:
         return 1
-    kinds = ", ".join(sorted({i.kind for i in s.inscriptions})) or "none"
+    kinds = ", ".join(sorted({i.kind for i in s.guides})) or "none"
     n = len(s.declared_labels)
     what = f"{n} label{'s' if n != 1 else ''}" if n else ""
-    print(f"ok  {s.id}  {len(s.inscriptions)} inscription(s): {kinds}" + (f"; {what}" if what else ""))
+    print(f"ok  {s.id}  {len(s.guides)} guide(s): {kinds}" + (f"; {what}" if what else ""))
     return 0
 
 
@@ -258,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         sp.set_defaults(fn=fn)
         return sp
 
-    sp = add("resolve", cmd_resolve, "show which inscriptions apply to a file and/or task, and why")
+    sp = add("resolve", cmd_resolve, "show which guides apply to a file and/or task, and why")
     sp.add_argument("path", nargs="?", help="the file, relative to the current directory or the workspace root")
     sp.add_argument("--task", help="feature, fix, refactor, test, review, upgrade, docs, or an extension task with a dot")
     sp.add_argument("--json", action="store_true", help="print JSON instead of a table")

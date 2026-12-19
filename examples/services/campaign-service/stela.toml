@@ -17,6 +17,6 @@ from = "../../shared/backend-stela"       # from = "pkg:github/acme/backend-stel
 checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 
 # Notes about this service only. They come last, so they win a conflict.
-[[inscription]]
+[[guide]]
 path = "docs/agents/budget-domain.md"
 description = "Budget domain vocabulary"

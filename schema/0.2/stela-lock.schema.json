@@ -19,7 +19,7 @@
         "required": [
           "id",
           "digest",
-          "inscriptions"
+          "guides"
         ],
         "additionalProperties": false,
         "properties": {
@@ -44,14 +44,14 @@
           "digest": {
             "type": "string",
             "pattern": "^sha256:[0-9a-f]{64}$",
-            "description": "SHA-256 of the manifest and every file its inscriptions list (SPEC §8)."
+            "description": "SHA-256 of the manifest and every file its guides list (SPEC §8)."
           },
-          "inscriptions": {
+          "guides": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of its inscriptions."
+            "description": "The ids of its guides."
           }
         }
       }

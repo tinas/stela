@@ -5,7 +5,7 @@
 A resolver conforms to 0.2 when, for every case:
 
 1. **`[[case]]` with a `path` or `task`**: it reports exactly the `active` refs, in that order, and reports every ref in `excluded` as excluded. The reasons are not normative.
-2. **`[[case]]` with `expect`**: its static projection of each listed ref is as stated: `global`, `scoped` with exactly those globs (joined by `,`, in the order the inscription lists them), `conditional`, or `excluded`.
+2. **`[[case]]` with `expect`**: its static projection of each listed ref is as stated: `global`, `scoped` with exactly those globs (joined by `,`, in the order the guide lists them), `conditional`, or `excluded`.
 3. **`[[invalid]]`**: written to `stela.toml` in an empty directory, next to the listed `files`, and loaded as a stela of `source` (`workspace`, `use` or `package`), the manifest is rejected.
 4. **`[[error]]`**: resolving the workspace reports an error, whether while loading it or while resolving it.
 

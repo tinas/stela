@@ -11,7 +11,7 @@ from = "pkg:npm/pkg-a"
 [[use]]
 from = "./guides"
 
-[[inscription]]
+[[guide]]
 id = "own"
 kind = "instructions"
 path = "g.md"

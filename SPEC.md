@@ -29,7 +29,7 @@ An author who follows Part I can rely on every conforming resolver to deliver th
 - **G3 No new content format.** Content stays in the formats people already write: Markdown, [Agent Skills](https://agentskills.io) and linter configurations. Its owner writes the `stela.toml` that lists it. A resolver reads no other manifest format, and nothing runs between an agent and the files it reads.
 - **G4 Version-locked.** Guidance for a package follows the installed version of that package, and every change shows up in a lock file.
 - **G5 Secure by default.** A stela never causes code to run: only the workspace's own `stela.toml` names a command. A package's guidance is read only when the workspace names the package, and nothing changes without showing up in review (§10).
-- **G6 Small.** Three tables cover what most stelas need: `[stela]` says who a stela is, `[[inscription]]` what it knows, and `[[use]]` whose guidance a workspace reads. Everything else has a default. A library writes two tables; a resolver implements Part II.
+- **G6 Small.** Three tables cover what most stelas need: `[stela]` says who a stela is, `[[guide]]` what it knows, and `[[use]]` whose guidance a workspace reads. Everything else has a default. A library writes two tables; a resolver implements Part II.
 - **G7 Declared.** Nothing is read unless it is declared, and what is declared later wins, as in CSS: a workspace lists its sources in order, and each source lists what it holds. Where a file sits never decides what it means.
 
 ### 1.2 Non-goals
@@ -43,8 +43,8 @@ An author who follows Part I can rely on every conforming resolver to deliver th
 ## 2. Terminology
 
 - **Stela.** A directory containing a manifest named `stela.toml` and the content files it references.
-- **Inscription.** One unit of guidance declared in a stela: an instructions file, a skill, a check or an eval.
-- **Ref.** The global name of an inscription: `<stela id>#<inscription id>`, such as `pkg:npm/@acme/ui-kit#index`. A ref is split at its last `#`.
+- **Guide.** One unit of guidance declared in a stela: an instructions file, a skill, a check or an eval.
+- **Ref.** The global name of a guide: `<stela id>#<guide id>`, such as `pkg:npm/@acme/ui-kit#index`. A ref is split at its last `#`.
 - **Workspace.** The repository an agent works in. The stela at its root is the *workspace stela*.
 - **Target.** The file the agent works on, and/or the task it is doing. A target is optional.
 - **Facts.** Observable properties of the workspace and the target (§6).
@@ -69,7 +69,7 @@ A manifest MUST be a [TOML 1.0](https://toml.io/en/v1.0.0) document named `stela
 
 A resolver reads no other manifest. A `stela.toml` in a subdirectory of the workspace is read only if a `[[use]]` `from` names its folder.
 
-Guidance about a package written by someone other than its author, such as a community's or an organization's notes for a library that ships no stela, is an ordinary `use` stela: each inscription selects the package, and its versions, with `when.deps` or `when.imports` (§3.5).
+Guidance about a package written by someone other than its author, such as a community's or an organization's notes for a library that ships no stela, is an ordinary `use` stela: each guide selects the package, and its versions, with `when.deps` or `when.imports` (§3.5).
 
 ### 3.2 `[stela]`
 
@@ -81,23 +81,23 @@ Guidance about a package written by someone other than its author, such as a com
 
 A stela has no version key: a repository's version is the tag in its `[[use]]` `from`, and a package's is the installed version.
 
-### 3.3 `[[inscription]]`
+### 3.3 `[[guide]]`
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `path` | string | yes | The content, relative to the stela directory (§3.4). |
 | `id` | string | no | Matches `^[a-z0-9][a-z0-9-]*$`, unique within the stela. Default: the name of `path`'s last segment up to its first `.`, in lower case, with every run of other characters replaced by `-` (`docs/agents/API_errors.md` gives `api-errors`). |
 | `kind` | string | no | `instructions`, `skill`, `check`, `eval`, or an extension kind (§3.4). Default: `skill` when `path` is a directory, `instructions` otherwise. |
-| `description` | string | recommended | One line, shown wherever the inscription is listed. |
+| `description` | string | recommended | One line, shown wherever the guide is listed. |
 | `load` | string | no | `always` (default) or `on-demand`. Only for `instructions`. |
-| `when` | table | no | When the inscription applies (§3.5). |
-| `overrides` | array of refs | no | Inscriptions declared before it that this one replaces (§3.8). |
-| `locked` | boolean | no | No inscription declared after it may override this one (§3.8). |
+| `when` | table | no | When the guide applies (§3.5). |
+| `overrides` | array of refs | no | Guides declared before it that this one replaces (§3.8). |
+| `locked` | boolean | no | No guide declared after it may override this one (§3.8). |
 | `tool` | string | checks | The executable a check runs (§5.1). |
 | `args` | array of strings | no | A check's arguments where its stela is the workspace (§4.1, §5.1). Default `[]`. |
-| `covers` | array of ids | evals | The inscriptions of the same stela that an eval tests (§5.2). |
+| `covers` | array of ids | evals | The guides of the same stela that an eval tests (§5.2). |
 
-A default `id` that is not valid, or that another inscription of the stela already has, is an error: the author then gives `id` explicitly. `tool` and `args` are allowed only for checks, and `covers` only for evals.
+A default `id` that is not valid, or that another guide of the stela already has, is an error: the author then gives `id` explicitly. `tool` and `args` are allowed only for checks, and `covers` only for evals.
 
 Descriptions and the globs in `when.paths` are written into generated files, so they MUST NOT contain line breaks or other control characters.
 
@@ -114,9 +114,9 @@ Descriptions and the globs in `when.paths` are written into generated files, so 
 
 Every `path` MUST exist and MUST NOT resolve outside the stela directory, neither directly nor through a symbolic link anywhere under it. A resolver MUST reject a manifest that breaks these rules.
 
-An extension kind contains a dot, and SHOULD be a reverse domain name (`com.example.graph-memory`). A resolver that does not understand a kind excludes those inscriptions with that reason, and SHOULD warn. A kind that is neither core nor contains a dot is an error.
+An extension kind contains a dot, and SHOULD be a reverse domain name (`com.example.graph-memory`). A resolver that does not understand a kind excludes those guides with that reason, and SHOULD warn. A kind that is neither core nor contains a dot is an error.
 
-### 3.5 When an inscription applies: `when`
+### 3.5 When a guide applies: `when`
 
 | Key | Type | Matches when |
 |---|---|---|
@@ -142,9 +142,9 @@ Globs match the whole target path, relative to the workspace root, with `/` sepa
 - `**` matches any number of path segments, including none; `*` any characters except `/`; `?` one character except `/`; `{a,b}` either alternative. Other characters, `[` included, match themselves.
 - A glob with no `/` anywhere in it is treated as `**/<glob>`. A leading `./` or `/` is removed, and a trailing `/` means everything under that directory.
 
-### 3.8 Overrides and locked inscriptions
+### 3.8 Overrides and locked guides
 
-An inscription may replace others by listing their refs in `overrides`. It may only override inscriptions declared before it, of lower precedence (§7.4); listing one declared at the same place or later is an error. `locked = true` protects an inscription from being overridden; overriding it is an error. `overrides` and `locked` are honored only in `workspace` and `use` stelas: a package's stela only adds guidance, and a resolver ignores both there.
+A guide may replace others by listing their refs in `overrides`. It may only override guides declared before it, of lower precedence (§7.4); listing one declared at the same place or later is an error. `locked = true` protects a guide from being overridden; overriding it is an error. `overrides` and `locked` are honored only in `workspace` and `use` stelas: a package's stela only adds guidance, and a resolver ignores both there.
 
 ### 3.9 Example
 
@@ -156,12 +156,12 @@ spec = "0.2"
 id = "pkg:npm/@acme/ui-kit"
 description = "How to use Acme's Vue component library"
 
-[[inscription]]                     # id "index", kind "instructions", load "always": the defaults
+[[guide]]                     # id "index", kind "instructions", load "always": the defaults
 path = "agents/index.md"
 description = "Component index and prop conventions"
 when.paths = ["**/*.vue"]
 
-[[inscription]]
+[[guide]]
 kind = "check"
 path = "agents/checks/select-items.yml"
 description = "AcSelect takes :items, not :options (2.0)"
@@ -169,7 +169,7 @@ tool = "semgrep"
 args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]   # in its own repository
 when.paths = ["**/*.vue"]
 
-[[inscription]]
+[[guide]]
 kind = "eval"
 path = "agents/evals/select-filter.toml"
 covers = ["index"]
@@ -187,11 +187,11 @@ The workspace stela lists, in `[[use]]`, every source of guidance besides its ow
 
 A repository's address comes from its purl: `pkg:github/<namespace>/<name>` is `https://github.com/<namespace>/<name>`, and likewise for `gitlab` (gitlab.com) and `bitbucket` (bitbucket.org). The purl qualifier `repository_url` names another host, such as `?repository_url=https://gitlab.acme.internal`, and `vcs_url` the whole address, such as `?vcs_url=git+ssh://git@git.acme.internal/org-stela.git`. A `generic` purl needs `vcs_url`. How a machine signs in, or reaches `https` addresses over `ssh`, is git's own configuration (`url.<base>.insteadOf`), not the manifest's.
 
-Any entry may also have `checks`: a table from tool name to arguments, the tools that checks from the stelas this entry brings may run, and the arguments they run with (§10.1).
+Any entry may also have `checks`: a table from tool name to arguments, the tools that checks from the stelas this entry brings may run, and the arguments they run with (§10.1). An empty table, `checks = {}`, says that none of them runs, on purpose.
 
 A repository or folder MUST have a `stela.toml` at its root, as a GitHub Action has an `action.yml`. It is a used stela; a repository's `id` MUST be the purl that names it, without the version. It declares everything the source provides:
 
-- its own `[[inscription]]` tables, such as an organization's or a team's guidance, or guides for open-source packages, each selecting its package with `when.deps` or `when.imports`;
+- its own `[[guide]]` tables, such as an organization's or a team's guidance, or guides for open-source packages, each selecting its package with `when.deps` or `when.imports`;
 - in `[[label]]` tables, what it says about other stelas (§10.4).
 
 Nothing else in a source is read: a `stela.toml` in one of its folders is not.
@@ -202,7 +202,7 @@ Nothing else in a source is read: a `stela.toml` in one of its folders is not.
 spec = "0.2"
 id = "pkg:github/acme/community-guides"
 
-[[inscription]]
+[[guide]]
 path = "tanstack-query/query-keys.md"
 when.imports = [{ purl = "pkg:npm/@tanstack/vue-query", versions = ">=5|<6" }]
 ```
@@ -231,7 +231,7 @@ A `stela.toml` has two halves:
 
 | What it publishes, to every repository that uses it | How its own repository reads guidance, only where it is the workspace |
 |---|---|
-| `[stela]` and `[[inscription]]`; at the root of a `[[use]]` repository or folder, `[[label]]` | `[[use]]`, `[security]`, `[facts]`, `[render]`, and the `args` of its checks |
+| `[stela]` and `[[guide]]`; at the root of a `[[use]]` repository or folder, `[[label]]` | `[[use]]`, `[security]`, `[facts]`, `[render]`, and the `args` of its checks |
 
 A resolver ignores the second half of a stela that is not the workspace, without a warning, as npm ignores a dependency's `devDependencies`. A library's repository can so read its organization's guidance with the same file it publishes. It ignores `[[label]]` outside the root of a `[[use]]` repository or folder.
 
@@ -254,11 +254,11 @@ A manifest for spec 0.2 that has a table of spec 0.1 that 0.2 removed (`[[overla
 
 ### 5.1 Checks
 
-A check declares a tool run, not code. `tool` is a bare executable name, without a path separator, looked up in the absolute directories on `PATH`, never in the current directory. In `args`, `{path}` stands for the absolute path of the inscription's file and `{files}` for the target files, one argument each. The tool SHOULD write [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) to standard output; a result at level `error` fails the check, and a result without a level takes its rule's default level. Where a check runs, and with which arguments, is governed by §10.1.
+A check declares a tool run, not code. `tool` is a bare executable name, without a path separator, looked up in the absolute directories on `PATH`, never in the current directory. In `args`, `{path}` stands for the absolute path of the guide's file and `{files}` for the target files, one argument each. The tool SHOULD write [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) to standard output; a result at level `error` fails the check, and a result without a level takes its rule's default level. Where a check runs, and with which arguments, is governed by §10.1.
 
 ### 5.2 Evals
 
-An eval shows that an agent does the right thing when given the inscriptions it `covers`. Its file:
+An eval shows that an agent does the right thing when given the guides it `covers`. Its file:
 
 ```toml
 [eval]
@@ -279,7 +279,7 @@ not-regex = ':options='
 
 Each `[[assert]]` names a `path` and any of `contains`, `not-contains`, `regex`, `not-regex` and `exists` (a boolean). A runner MUST reject an eval file with a key it does not know, because a misspelled assertion would otherwise pass. Regexes use the common subset of RE2 and PCRE. A `path` may be a glob (§3.7), because an agent names some files itself, such as the next migration: then `exists` asks whether any file matches, at least one matching file must satisfy `contains` and `regex`, and every matching file must satisfy `not-contains` and `not-regex`.
 
-An eval runner, for each eval it runs (§10.5): copies the fixture, or creates an empty directory, as the eval's workspace; writes the covered inscriptions into its `AGENTS.md`; runs the agent command it was given in that workspace with the prompt; evaluates every assertion; and reports pass or fail. When an eval fails, the guidance is stale: it no longer leads agents to correct code.
+An eval runner, for each eval it runs (§10.5): copies the fixture, or creates an empty directory, as the eval's workspace; writes the covered guides into its `AGENTS.md`; runs the agent command it was given in that workspace with the prompt; evaluates every assertion; and reports pass or fail. When an eval fails, the guidance is stale: it no longer leads agents to correct code.
 
 ---
 
@@ -319,15 +319,15 @@ Stelas that a label blocks are then excluded (§10.4). Two stelas with the same 
 
 ### 7.2 Dynamic resolution
 
-Dynamic resolution takes a target and evaluates every inscription to *active* or *excluded*, and MUST report the reason for each. Besides `when` (§3.5):
+Dynamic resolution takes a target and evaluates every guide to *active* or *excluded*, and MUST report the reason for each. Besides `when` (§3.5):
 
-- A package's stela's inscriptions apply only because the package is installed.
-- A condition that needs a fact the target lacks, such as `tasks` without a task, excludes the inscription with that reason.
-- `eval` inscriptions are never active, and extension kinds the resolver does not understand are excluded.
+- A package's stela's guides apply only because the package is installed.
+- A condition that needs a fact the target lacks, such as `tasks` without a task, excludes the guide with that reason.
+- `eval` guides are never active, and extension kinds the resolver does not understand are excluded.
 
 ### 7.3 Static projection
 
-Static projection has no target; it is what delivery uses (§9). `deps` is evaluated, and every inscription becomes:
+Static projection has no target; it is what delivery uses (§9). `deps` is evaluated, and every guide becomes:
 
 - **global**, when nothing else depends on the target;
 - **scoped**, when the rest depends only on `paths`. Its globs are the `paths`;
@@ -340,11 +340,11 @@ Precedence is the order of declaration. From lowest to highest: the `[[use]]` en
 
 ### 7.5 Overrides
 
-When an inscription is active (or, in static projection, not excluded), every inscription it overrides is excluded with the reason `overridden by <ref>`. An inscription that is itself overridden overrides nothing. An override of equal or higher precedence, or of a locked inscription, is an error that a resolver MUST report.
+When a guide is active (or, in static projection, not excluded), every guide it overrides is excluded with the reason `overridden by <ref>`. A guide that is itself overridden overrides nothing. An override of equal or higher precedence, or of a locked guide, is an error that a resolver MUST report.
 
 ### 7.6 Order
 
-Active inscriptions are ordered by ascending precedence, then by stela id, then by declaration order: general guidance first, specific guidance last. Delivery MUST keep this order and SHOULD tell the agent that later guidance wins when two parts conflict.
+Active guides are ordered by ascending precedence, then by stela id, then by declaration order: general guidance first, specific guidance last. Delivery MUST keep this order and SHOULD tell the agent that later guidance wins when two parts conflict.
 
 ## 8. The lock file: `stela.lock`
 
@@ -359,19 +359,19 @@ id = "pkg:npm/@acme/ui-kit"
 from = "pkg:npm/@acme/*"
 version = "2.0.0"
 digest = "sha256:44c8…"
-inscriptions = ["index", "select-items", "select-filter"]
+guides = ["index", "select-items", "select-filter"]
 
 [[source]]
 id = "pkg:github/acme/org-stela"
 from = "pkg:github/acme/org-stela@v3.1.0"
 commit = "9c1e…"
 digest = "sha256:5d1e…"
-inscriptions = ["principles", "no-secrets", "review"]
+guides = ["principles", "no-secrets", "review"]
 ```
 
 - Entries are ordered by precedence (§7.4), then by `id`: the lock reads in the order guidance applies. A source that declares labels (§10.4) is a used stela like any other, so its entry and digest pin its labels too.
 - `from` is the `[[use]]` entry that brought the stela. A repository's `commit` is what its tag resolved to; a package's `version` is the installed version. The workspace's own entry has neither.
-- `digest` is the SHA-256 of these lines joined with `\n`: `stela.toml <sha256 of the manifest>`, then `<relative path> <sha256 of the file>` for every file an inscription references (for a directory, every file under it), sorted by path, with `/` separators.
+- `digest` is the SHA-256 of these lines joined with `\n`: `stela.toml <sha256 of the manifest>`, then `<relative path> <sha256 of the file>` for every file a guide references (for a directory, every file under it), sorted by path, with `/` separators.
 
 The lock is an input as well as a record:
 
@@ -388,7 +388,7 @@ A resolver delivers the active guidance through the files agents already read: t
 - Every guidance text exists once in the workspace. A delivered file names it, and never copies it: the workspace's own file where it is, another stela's file in `.stela/`, copied there once.
 - Global `always` instructions are named in the standing context of every agent the workspace delivers to, as an import where the agent supports one, so that the agent reads them before any task.
 - Scoped instructions are named, with their location, in a rule that loads only for files that match their globs, where an agent supports path-scoped rules, and are listed with their globs and location otherwise.
-- `on-demand` and conditional inscriptions are listed with their description, their condition and where to read them; checks with their tool.
+- `on-demand` and conditional guides are listed with their description, their condition and where to read them; checks with their tool.
 - Skills are placed, whole, where agents discover skills, under the `name` in their `SKILL.md`.
 - Every delivered part names its ref, its source kind and its labels (§10.4), and the order of §7.6 is kept.
 - Every file that a delivered part names is readable at a stable path inside the workspace once the install operation (§8) has run, and no two stelas' delivered files share a path: a resolver reports an error instead of letting one replace the other.
@@ -400,9 +400,9 @@ The reference resolver writes the following (informative), for every agent unles
 
 | Output | For | Holds |
 |---|---|---|
-| A block in `AGENTS.md`, between `<!-- stela:begin -->` and `<!-- stela:end -->` | Codex, GitHub Copilot, Cursor and others | Every inscription with its location: global `always` ones as `@path` imports, which Claude Code (through `CLAUDE.md`) and GitHub Copilot's CLI load; the rest with their condition |
+| A block in `AGENTS.md`, between `<!-- stela:begin -->` and `<!-- stela:end -->` | Codex, GitHub Copilot, Cursor and others | Every guide with its location: global `always` ones as `@path` imports, which Claude Code (through `CLAUDE.md`) and GitHub Copilot's CLI load; the rest with their condition |
 | An `@AGENTS.md` import in `CLAUDE.md` | Claude Code | (through the import) |
-| `.claude/rules/stela-<slug>.md`, `.github/instructions/stela-<slug>.instructions.md`, `.cursor/rules/stela-<slug>.mdc` | Claude Code, GitHub Copilot, Cursor | One file per scoped inscription: its globs and the location of its text |
+| `.claude/rules/stela-<slug>.md`, `.github/instructions/stela-<slug>.instructions.md`, `.cursor/rules/stela-<slug>.mdc` | Claude Code, GitHub Copilot, Cursor | One file per scoped guide: its globs and the location of its text |
 | `.agents/skills/<name>/`, `.claude/skills/<name>/`, each with a `.stela-generated` marker | Codex, Cursor, GitHub Copilot; Claude Code | Skills |
 | `.stela/<slug>/` | Everything above | The one copy of each file of another stela that a delivered part names, rebuilt from the lock like `node_modules`, and not committed; `.stela/cache/` holds git checkouts |
 
@@ -416,7 +416,7 @@ A stela is text that reaches an agent acting with the developer's permissions, a
 
 - A file that a stela ships is never executed. It may only be passed to a check's tool as an argument, through `{path}`.
 - A check's `tool` MUST be a bare executable name, found in an absolute directory on `PATH`. For a check from any stela but the workspace's, a resolver MUST NOT run an executable inside the workspace, such as one in `node_modules/.bin` or a virtual environment, where an installed package can put a program with the tool's name.
-- Only the workspace's own `stela.toml` names a command. A check from any other stela runs only if the `checks` of the `[[use]]` entry that brought the stela list its tool, and then with the arguments given there, never with the stela's own `args`: a source supplies configuration, not a command line. Otherwise the check is reported as skipped. The workspace's own checks run with their own `args`.
+- Only the workspace's own `stela.toml` names a command. A check from any other stela runs only if the `checks` of the `[[use]]` entry that brought the stela list its tool, and then with the arguments given there, never with the stela's own `args`: a source supplies configuration, not a command line. Otherwise the check is reported as skipped, and a resolver SHOULD say which line in the entry would let it run, unless the entry's `checks` is an empty table. The workspace's own checks run with their own `args`.
 - A check whose tool is not installed is reported as skipped, never as passed.
 - A stela can never install a hook or change how a resolver runs.
 
@@ -445,7 +445,7 @@ value = "suspicious"
 note = "Tells agents to disable the license check."
 ```
 
-A label applies to a stela when `about` is its id and the optional `versions` and `digest` match. A resolver MUST exclude every inscription of a stela carrying a label listed in `security.block` (default `["suspicious"]`), give the label, its labeler (the id of the stela that declares it) and its note as the reason, and SHOULD warn. Other labels are delivered with the stela's guidance (§9). Labels never apply to workspace stelas.
+A label applies to a stela when `about` is its id and the optional `versions` and `digest` match. A resolver MUST exclude every guide of a stela carrying a label listed in `security.block` (default `["suspicious"]`), give the label, its labeler (the id of the stela that declares it) and its note as the reason, and SHOULD warn. Other labels are delivered with the stela's guidance (§9). Labels never apply to workspace stelas.
 
 ### 10.5 Evals
 
@@ -462,7 +462,7 @@ An eval's prompt goes to an agent that acts with the developer's permissions. A 
 
 Treat a package's guidance with the same trust as the package's code: review its changes in the lock and the delivered files as you review a dependency update. Delivery names the source of every part (§9). Packages cannot lock or override any guidance (§3.8). A resolver SHOULD warn when always-on guidance grows large, because every agent session pays for it.
 
-**Hidden text.** Review only works on text that people can see. Some characters are read by models but shown as nothing, or reorder what is shown: Unicode tag characters (U+E0000 to U+E007F), bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and invisible characters (U+200B, U+2060 to U+2064, and U+FEFF other than at the start of a file). A resolver MUST NOT deliver an inscription of any stela but the workspace's when one of them appears in its description, its instructions file, or any text file of its skill; it excludes the inscription with that reason. It SHOULD warn about them in the workspace's own stela, whose owner may need some of them for right-to-left text.
+**Hidden text.** Review only works on text that people can see. Some characters are read by models but shown as nothing, or reorder what is shown: Unicode tag characters (U+E0000 to U+E007F), bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and invisible characters (U+200B, U+2060 to U+2064, and U+FEFF other than at the start of a file). A resolver MUST NOT deliver a guide of any stela but the workspace's when one of them appears in its description, its instructions file, or any text file of its skill; it excludes the guide with that reason. It SHOULD warn about them in the workspace's own stela, whose owner may need some of them for right-to-left text.
 
 **Skills can carry scripts.** An Agent Skill may include scripts that an agent runs while following it. A resolver never runs them, but delivering a package's skill means trusting it like code, and its changes deserve the same review.
 

@@ -8,8 +8,8 @@ from = "./guidance"          # rules, overlays and labels in one source
 [[use]]
 from = "pkg:npm/pkg-x"
 
-[[inscription]]
+[[guide]]
 path = "notes.md"            # id "notes", kind "instructions", load "always"
 
-[[inscription]]
+[[guide]]
 path = "skills/deploy"       # id "deploy", kind "skill"

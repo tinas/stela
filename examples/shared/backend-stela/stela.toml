@@ -5,25 +5,25 @@ spec = "0.2"
 id = "pkg:github/acme/backend-stela"
 description = "Acme backend conventions for Spring services"
 
-[[inscription]]
+[[guide]]
 path = "service-layer.md"
 description = "Service layer and transaction boundaries"
 when.paths = ["**/*.java", "**/*.kt", "**/*.kts"]
 # Our conventions replace the community guide for Spring Boot, which services list before this stela.
 overrides = ["pkg:github/acme/community-guides#spring-boot-patterns"]
 
-[[inscription]]
+[[guide]]
 path = "migrations.md"
 description = "Flyway migrations are append-only"
 when.paths = ["**/db/migration/**"]
 when.deps = ["pkg:maven/org.flywaydb/flyway-core"]
 
-[[inscription]]
+[[guide]]
 kind = "eval"
 path = "evals/append-only.toml"
 covers = ["migrations"]
 
-[[inscription]]
+[[guide]]
 kind = "check"
 path = "checks/transactional-private.yml"
 description = "@Transactional on a private method has no effect"
@@ -31,7 +31,7 @@ tool = "semgrep"
 args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 when.paths = ["**/*.java"]
 
-[[inscription]]
+[[guide]]
 path = "skills/integration-test"
 description = "Write a Spring integration test with Testcontainers"
 when.tasks = ["test"]

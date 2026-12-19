@@ -4,22 +4,22 @@ lock-version = 2
 [[source]]
 id = "pkg:github/acme/community-guides"
 from = "../../shared/community-guides"
-digest = "sha256:30c18b4dddd2471cf97ab782871e010e18cf79fa8b90501a74c0f3f5ad1a61b4"
-inscriptions = ["tanstack-query-keys", "tanstack-migrate-v4-v5", "ag-grid-single-entry", "spring-boot-patterns", "arrow-memory"]
+digest = "sha256:0babd4a10d348cd0c267629e3ea029b499663765bf594b2e1082d0c5c7a9eac4"
+guides = ["tanstack-query-keys", "tanstack-migrate-v4-v5", "ag-grid-single-entry", "spring-boot-patterns", "arrow-memory"]
 
 [[source]]
 id = "pkg:github/acme/org-stela"
 from = "../../shared/org-stela"
-digest = "sha256:b94a21e5d0536de7c074d7c3a1eb6abc5636fd05e37bd53782c797efccada430"
-inscriptions = ["principles", "no-secrets", "review"]
+digest = "sha256:1c325da2976a1bde3f3078f638b43d19f9c03ebbb9ecf8e80a046e960a147e28"
+guides = ["principles", "no-secrets", "review"]
 
 [[source]]
 id = "pkg:github/acme/backend-stela"
 from = "../../shared/backend-stela"
-digest = "sha256:737a38a024ff8dc8e9160c2bb725c5c4420ff2d20adca8828423443a2863a138"
-inscriptions = ["service-layer", "migrations", "append-only", "transactional-private", "integration-test"]
+digest = "sha256:33b61103f278c678b7113096b1ef0e83a429d06f129604950673a48b01c80bd9"
+guides = ["service-layer", "migrations", "append-only", "transactional-private", "integration-test"]
 
 [[source]]
 id = "pkg:github/acme/billing-service"
 digest = "sha256:f1a3abf4cc4905739ff1ec6b98778bc6d93c2898f61308ab1abb5570d93039cc"
-inscriptions = []
+guides = []

@@ -86,10 +86,10 @@
         }
       }
     },
-    "inscription": {
+    "guide": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/inscription"
+        "$ref": "#/$defs/guide"
       },
       "description": "One unit of guidance each: a Markdown file, a skill, a check or an eval, and when it applies."
     },
@@ -195,9 +195,9 @@
           "description": "Dependencies the file imports: \"pkg:npm/@tanstack/vue-query\", or { purl, versions = \">=5\" }."
         }
       },
-      "description": "When the inscription applies. Every key present must match; within a key, any value may. Empty or absent: always."
+      "description": "When the guide applies. Every key present must match; within a key, any value may. Empty or absent: always."
     },
-    "inscription": {
+    "guide": {
       "type": "object",
       "required": [
         "path"
@@ -233,7 +233,7 @@
         "description": {
           "type": "string",
           "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
-          "description": "One line an agent can decide from whether to read the rest. Shown wherever the inscription is listed instead of inlined. No line breaks."
+          "description": "One line an agent can decide from whether to read the rest. Shown wherever the guide is listed instead of inlined. No line breaks."
         },
         "load": {
           "enum": [
@@ -244,16 +244,16 @@
         },
         "locked": {
           "type": "boolean",
-          "description": "true: no inscription declared after this one may override it. Honored in the workspace's and used stelas only; a package's stela only adds."
+          "description": "true: no guide declared after this one may override it. Honored in the workspace's and used stelas only; a package's stela only adds."
         },
         "overrides": {
           "type": "array",
           "items": {
             "type": "string",
             "pattern": "^pkg:.+#[a-z0-9][a-z0-9-]*$",
-            "description": "Refs (<stela id>#<id>) of less specific inscriptions this one replaces while it applies."
+            "description": "Refs (<stela id>#<id>) of less specific guides this one replaces while it applies."
           },
-          "description": "Refs (<stela id>#<id>) of inscriptions declared before this one, which it replaces while it applies. Ignored in packages."
+          "description": "Refs (<stela id>#<id>) of guides declared before this one, which it replaces while it applies. Ignored in packages."
         },
         "when": {
           "$ref": "#/$defs/when",
@@ -276,9 +276,9 @@
           "type": "array",
           "items": {
             "type": "string",
-            "description": "Evals: the ids of inscriptions in this stela that the eval tests. Required for evals."
+            "description": "Evals: the ids of guides in this stela that the eval tests. Required for evals."
           },
-          "description": "Evals: the ids of inscriptions in this stela that the eval tests. Required for evals."
+          "description": "Evals: the ids of guides in this stela that the eval tests. Required for evals."
         }
       },
       "allOf": [

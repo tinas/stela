@@ -2,12 +2,12 @@
 spec = "0.2"
 id = "pkg:github/acme/trust-guides"
 
-[[inscription]]
+[[guide]]
 id = "pkg-b"
 path = "g.md"
 when.deps = [{ purl = "pkg:npm/pkg-b", versions = ">=1|<2" }]
 
-[[inscription]]
+[[guide]]
 id = "pkg-z"
 path = "g.md"
 when.deps = ["pkg:npm/pkg-z"]

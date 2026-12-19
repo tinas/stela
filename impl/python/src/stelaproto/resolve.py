@@ -10,7 +10,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .core import AGENTS, Inscription, Stela, StelaError, glob_match, load_stela, short_name, slug, vers_contains
+from .core import AGENTS, Guide, Stela, StelaError, glob_match, load_stela, short_name, slug, vers_contains
 from .facts import Dep, Facts, dependency_stela_dir, dependency_warnings, workspace_deps
 
 # Precedence is the order of declaration (SPEC §7.4): [[use]] entry i ranks ENTRY * (i + 1), and the
@@ -39,7 +39,7 @@ class Workspace:
 
 @dataclass
 class Decision:
-    ins: Inscription
+    ins: Guide
     status: str  # dynamic: active | excluded; static: global | scoped | conditional | excluded
     reason: str = ""
     globs: list[str] = field(default_factory=list)
@@ -161,6 +161,16 @@ def label(purl: str, dep: Dep) -> str:
     return f"{short_name(purl)} {dep.version}"
 
 
+def allow_line(s: Stela, tool: str) -> str:
+    """What lets a source's checks run `tool`: the line for its [[use]] entry, with the arguments its stela
+    suggests. Only the workspace runs a command (SPEC §10.1), so a person reads them and adds the line."""
+    args = next((g.args for g in s.guides if g.kind == "check" and g.tool == tool and g.args), None)
+    line = f"checks.{tool} = {json.dumps(args)}" if args else f"checks.{tool} = [...]"
+    return (f"To run them, add to the [[use]] entry with from = {json.dumps(s.via)}: {line}"
+            + (" (the arguments its stela suggests: read them first, they run on this machine)" if args else
+               f" (the arguments {tool} needs; {{path}} is the check's file and {{files}} the files checked)"))
+
+
 def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Workspace:
     """Read the workspace's stela.toml and every source it declares (SPEC §7.1). Repositories stay on the commits
     in stela.lock unless `update` is true."""
@@ -196,12 +206,13 @@ def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Work
         d, origin, commit = _locate(root, entry, fetch, pins, signers)
         if not (d / "stela.toml").is_file():
             raise StelaError(f"{entry['from']}: has no stela.toml at its root. A source's stela.toml declares what "
-                             "it provides: its [[inscription]] tables and its [[label]] tables")
+                             "it provides: its [[guide]] tables and its [[label]] tables")
         s = load_stela(d / "stela.toml", "use")
         if entry["kind"] == "repo" and s.id != entry["base"]:
             raise StelaError(f"{entry['from']}: its stela.toml says id = \"{s.id}\", but a repository's stela is "
                              f"named by the purl it is used by: id = \"{entry['base']}\"")
         s.version, s.commit, s.via, s.allow = entry.get("rev"), commit, entry["from"], entry["checks"]
+        s.checks_off = entry["checks_off"]
         add(s, rank, origin)
         if s.declared_labels:
             labelers.append(Labeler(s.id, s.declared_labels))
@@ -226,6 +237,7 @@ def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Work
             warnings.append(f"{dep.origin}: package ships a stela with id {s.id}, expected {purl}; ignored")
             continue
         s.version, s.via, s.allow = dep.version, entry["from"], entry["checks"]
+        s.checks_off = entry["checks_off"]
         add(s, rank, (dep.location.relative_to(root).as_posix()
                       if dep.location and dep.location.is_relative_to(root) else str(dep.location)))
 
@@ -249,6 +261,11 @@ def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Work
             stelas.remove(s)
             skipped.append((s, reason))
     stelas.sort(key=lambda s: (s.rank, s.id, s.order))  # equal precedence: by stela id (SPEC §7.6)
+    for s in stelas:   # a check that cannot run should say so once, with the line that lets it (SPEC §10.1)
+        tools = dict.fromkeys(g.tool for g in s.guides if g.kind == "check" and s.source != "workspace"
+                              and g.tool not in s.allow and not s.checks_off)
+        warnings += [f"{s.id} has checks that run {tool}, but its [[use]] entry does not let them run, so "
+                     f"they are skipped. {allow_line(s, tool)}. To skip them on purpose, write checks = {{}}" for tool in tools]
     return Workspace(root, ws_stela, stelas, deps, warnings, skipped, labelers)
 
 
@@ -258,7 +275,7 @@ def _no_shared_files(stelas: list[Stela]) -> None:
     seen: dict[str, str] = {}
     for s in stelas:   # lower case: macOS and Windows file systems ignore case
         names = [f".stela/{slug(s.id).lower()}/"] if s.source != "workspace" else []
-        names += [f"stela-{slug(i.ref).lower()}.*" for i in s.inscriptions]
+        names += [f"stela-{slug(i.ref).lower()}.*" for i in s.guides]
         for name in names:
             if seen.get(name, s.id) != s.id:
                 raise StelaError(f"{seen[name]} and {s.id} would write the same files ({name}); "
@@ -298,7 +315,7 @@ def _package_of(s: Stela) -> str | None:
     return s.id if s.source == "package" else None
 
 
-def evaluate(ins: Inscription, ws: Workspace, facts: Facts | None) -> Decision:
+def evaluate(ins: Guide, ws: Workspace, facts: Facts | None) -> Decision:
     """Dynamic resolution when `facts` is given, static projection when it is None (SPEC §7.2, §7.3)."""
     static = facts is None
     s, w = ins.stela, ins.when
@@ -375,10 +392,10 @@ def _miss(sel, ws: Workspace) -> str:
 
 
 def resolve(ws: Workspace, facts: Facts | None = None) -> Resolution:
-    decisions = [evaluate(i, ws, facts) for s in ws.stelas for i in s.inscriptions]
+    decisions = [evaluate(i, ws, facts) for s in ws.stelas for i in s.guides]
     reported = {d.ins.ref for d in decisions}
     for s, reason in ws.skipped:   # each ref once
-        for i in s.inscriptions:
+        for i in s.guides:
             if i.kind != "eval" and i.ref not in reported:
                 reported.add(i.ref)
                 decisions.append(Decision(i, "excluded", reason))
@@ -393,7 +410,7 @@ def resolve(ws: Workspace, facts: Facts | None = None) -> Resolution:
             if not target:
                 warnings.append(f"{d.ins.ref} overrides {ref}, which is not present")
             elif target.ins.stela.rank >= d.ins.stela.rank:
-                errors.append(f"{d.ins.ref} cannot override {ref}: an inscription can only override one declared "
+                errors.append(f"{d.ins.ref} cannot override {ref}: a guide can only override one declared "
                               "before it (SPEC §3.8)")
             elif target.ins.locked:
                 errors.append(f"{d.ins.ref} cannot override {ref}: it is locked")
@@ -411,7 +428,7 @@ def _sha(data: bytes) -> str:
 
 def stela_digest(s: Stela) -> str:
     files: dict[str, str] = {}
-    for ins in s.inscriptions:
+    for ins in s.guides:
         p = s.root / ins.path
         for f in ([x for x in p.rglob("*") if x.is_file()] if p.is_dir() else [p] if p.is_file() else []):
             files[f.relative_to(s.root).as_posix()] = _sha(f.read_bytes())
@@ -432,7 +449,7 @@ def render_lock(ws: Workspace) -> str:
         if s.commit:
             out.append(f"commit = {json.dumps(s.commit)}")
         out += [f"digest = {json.dumps(stela_digest(s))}",
-                "inscriptions = [" + ", ".join(json.dumps(i.id) for i in s.inscriptions) + "]"]
+                "guides = [" + ", ".join(json.dumps(i.id) for i in s.guides) + "]"]
     return "\n".join(out) + "\n"
 
 

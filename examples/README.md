@@ -63,7 +63,7 @@ The rest of the folder:
 | `stela.lock` | `stela sync`: every stela it read, in the order guidance applies, with the `from` that brought it and a content digest |
 | `src/`, `target/bom.json` | the service itself; the Maven build writes the [CycloneDX](https://cyclonedx.org) SBOM that Stela reads dependencies from, because `facts.sbom` names it |
 
-A service with notes of its own, such as [campaign-service](services/campaign-service/stela.toml)'s budget vocabulary, adds an `[[inscription]]` for each. Most need two lines: a `path`, and a `when` that says where it applies.
+A service with notes of its own, such as [campaign-service](services/campaign-service/stela.toml)'s budget vocabulary, adds an `[[guide]]` for each. Most need two lines: a `path`, and a `when` that says where it applies.
 
 ## 1. A shared rule changes in one place
 
@@ -191,7 +191,7 @@ excluded (8)
   ○ pkg:github/acme/backend-stela#append-only                evals are run, not loaded
 ```
 
-The backend stela says `overrides = ["pkg:github/acme/community-guides#spring-boot-patterns"]`, so the community's Spring guide is replaced by the team's, and nobody has to guess which one wins. An inscription can only override one declared before it, which is why every service lists the community guides first. Because the task is `test`, the team's integration-test skill is offered too.
+The backend stela says `overrides = ["pkg:github/acme/community-guides#spring-boot-patterns"]`, so the community's Spring guide is replaced by the team's, and nobody has to guess which one wins. A guide can only override one declared before it, which is why every service lists the community guides first. Because the task is `test`, the team's integration-test skill is offered too.
 
 ## 5. A C++ library: guidance for another version stays out
 

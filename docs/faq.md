@@ -22,7 +22,7 @@ No. Selection runs on facts that every language has: the file's path and imports
 
 ### How is this different from Agent Skills?
 
-Agent Skills is a format for one piece of know-how: a folder with a `SKILL.md`. Stela does not replace it; a skill is one kind of inscription. What Stela adds is everything around the format: which skills a repository gets (from its organization, its teams and the libraries it installed), which version, how a change shows up in review, and how a skill is tested.
+Agent Skills is a format for one piece of know-how: a folder with a `SKILL.md`. Stela does not replace it; a skill is one kind of guide. What Stela adds is everything around the format: which skills a repository gets (from its organization, its teams and the libraries it installed), which version, how a change shows up in review, and how a skill is tested.
 
 ### How is it different from an MCP server that fetches library docs?
 
@@ -41,7 +41,7 @@ That is the risk Stela is designed around, from the first version. [security.md]
 - **Every change is reviewed.** `stela.lock` records a digest of every stela, so changed guidance shows up in the pull request, and the text itself is reviewed where it changes, in the stela's own repository. In CI, `stela sync --frozen` fails on content that changed under the same version, and `stela install` never installs it.
 - **Nothing hides from review.** Guidance from outside your repository with invisible Unicode characters, which a model reads and a reviewer does not see, is not delivered.
 - **You decide whom to believe.** Repositories can be required to be signed (`security.signers`), and labelers you trust can mark a stela `suspicious`, which excludes it.
-- **Your rules win.** A package can only add guidance: it cannot lock or override any. Your own inscriptions come last, and every delivered section names its source.
+- **Your rules win.** A package can only add guidance: it cannot lock or override any. Your own guides come last, and every delivered section names its source.
 
 ### Why does Stela create a `.stela/` folder?
 
@@ -49,7 +49,7 @@ For the same reason a package manager creates `node_modules/`: guidance from out
 
 ### Does it work for a single repository?
 
-Yes. A `stela.toml` with only the repository's own inscriptions already gives you path-scoped rules for every agent from one source, a token budget, checks and evals. Add an organization or team stela when a second repository needs the same guidance.
+Yes. A `stela.toml` with only the repository's own guides already gives you path-scoped rules for every agent from one source, a token budget, checks and evals. Add an organization or team stela when a second repository needs the same guidance.
 
 ### What about monorepos?
 

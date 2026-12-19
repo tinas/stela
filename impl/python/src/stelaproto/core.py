@@ -15,14 +15,13 @@ CORE_KINDS = {"instructions", "skill", "check", "eval"}
 TASKS = {"feature", "fix", "refactor", "test", "review", "upgrade", "docs"}
 SOURCES = ("workspace", "use", "package")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-TOP_KEYS = {"stela", "use", "inscription", "label", "security", "facts", "render"}
+TOP_KEYS = {"stela", "use", "guide", "label", "security", "facts", "render"}
 # How a repository reads guidance. Honored only where the stela is the workspace, and ignored, like npm's
 # devDependencies, when another repository uses it (SPEC §4.1).
 WORKSPACE_KEYS = {"use", "security", "facts", "render"}
 STELA_KEYS = {"spec", "id", "description"}
 USE_KEYS = {"from", "checks"}
-INSCRIPTION_KEYS = {"id", "kind", "path", "description", "load", "locked", "overrides", "when", "tool", "args",
-                    "covers"}
+GUIDE_KEYS = {"id", "kind", "path", "description", "load", "locked", "overrides", "when", "tool", "args", "covers"}
 WHEN_KEYS = {"paths", "tasks", "deps", "imports"}
 LABEL_KEYS = {"about", "value", "versions", "digest", "note"}
 RENDER_KEYS = {"agents", "budget", "demote"}
@@ -41,16 +40,18 @@ REMOVED_TABLES = {
                "declares its [[label]] tables",
     "labels": "move block to [security]",
 }
+# Tables that 0.2.0-alpha.1 named otherwise: one unit of guidance was an inscription (D39).
+RENAMED_TABLES = {"inscription": "guide", "inscriptions": "guide"}
 # Keys that drafts of spec 0.2 had, with what replaced them: an error that says how to update.
 MOVED = {
     "[stela]": {"version": "remove it: a repository's version is the tag in its [[use]] from, and a package's is "
                            "the installed version",
-                "describes": 'guidance about a package is an ordinary stela: select the package in each inscription '
+                "describes": 'guidance about a package is an ordinary stela: select the package in each guide '
                              'with when.deps or when.imports = [{ purl = "…", versions = "…" }]',
                 "versions": 'give the versions in when.deps or when.imports = [{ purl = "…", versions = "…" }]',
-                "overlays": "list the guidance as [[inscription]] tables of this stela, or each folder as its own "
+                "overlays": "list the guidance as [[guide]] tables of this stela, or each folder as its own "
                             "[[use]] from"},
-    "[[inscription]]": {"summary": "write description", "tokens": "remove it: the resolver estimates the size"},
+    "[[guide]]": {"summary": "write description", "tokens": "remove it: the resolver estimates the size"},
     "when": {"langs": 'list the files in when.paths, such as when.paths = ["**/*.vue"]',
              "imported": 'write when.imports = ["<the package\'s purl>"]'},
     "[[use]]": {"git": 'write from = "pkg:github/<org>/<repo>@<tag>"', "rev": "write the tag after @ in from",
@@ -130,7 +131,7 @@ def slug(text: str) -> str:
 def split_ref(ref: str) -> tuple[str, str]:
     base, sep, ins_id = ref.rpartition("#")
     if not sep or not ID_RE.match(ins_id):
-        raise StelaError(f"not an inscription ref (expected <purl>#<id>): {ref!r}")
+        raise StelaError(f"not a guide ref (expected <purl>#<id>): {ref!r}")
     return normalize_purl(base), ins_id
 
 
@@ -309,7 +310,7 @@ class When:
 
 
 @dataclass
-class Inscription:
+class Guide:
     id: str
     kind: str
     path: str
@@ -351,6 +352,7 @@ class Stela:
     signers: str | None = None  # [security] signers: an SSH allowed-signers file for repositories
     labels_block: list[str] = field(default_factory=lambda: ["suspicious"])  # [security] block
     allow: dict[str, list[str]] = field(default_factory=dict)  # checks of the [[use]] entry that brought this stela
+    checks_off: bool = False   # its [[use]] entry says checks = {}: its checks are not run, on purpose
     declared_labels: list[dict] = field(default_factory=list)  # [[label]]: what this stela says about others
     labels: list[tuple[str, str, str]] = field(default_factory=list)  # (value, labeler, note) applied to this stela
     render_agents: list[str] = field(default_factory=lambda: list(AGENTS))  # every agent
@@ -359,14 +361,14 @@ class Stela:
     facts_sbom: list[str] = field(default_factory=list)  # [facts] sbom: CycloneDX files to read deps from
     via: str = ""             # the [[use]] from that brought this stela, for stela.lock
     commit: str = ""          # for a repository: the commit its tag resolved to
-    inscriptions: list[Inscription] = field(default_factory=list)
+    guides: list[Guide] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     origin: str = ""
     rank: int = 0
     order: int = 0
 
-    def get(self, ins_id: str) -> Inscription | None:
-        return next((i for i in self.inscriptions if i.id == ins_id), None)
+    def get(self, ins_id: str) -> Guide | None:
+        return next((i for i in self.guides if i.id == ins_id), None)
 
 
 def _strs(value, where: str) -> list[str]:
@@ -401,7 +403,7 @@ def find_hidden(text: str) -> tuple[int, str] | None:
     return (text.count("\n", 0, m.start()) + 1, f"U+{ord(m.group()):04X}") if m else None
 
 
-def hidden_text(ins: "Inscription") -> str:
+def hidden_text(ins: "Guide") -> str:
     """Where the text an agent reads from `ins` has a hidden character (SPEC §10.7), or ""."""
     found = find_hidden(ins.description)
     if found:
@@ -530,6 +532,7 @@ def _use_entry(loc, where: str) -> dict:
         if "/" in tool or "\\" in tool:
             raise StelaError(f"{where}: checks.{tool} must be a bare executable name")
         out["checks"][tool] = _strs(args, f"{where}: checks.{tool}")
+    out["checks_off"] = "checks" in loc and not checks
     return out
 
 
@@ -550,7 +553,7 @@ def _label(raw, where: str) -> dict:
 
 
 def default_id(path: str) -> str:
-    """An inscription's id when it gives none: its file or directory name, without extensions."""
+    """A guide's id when it gives none: its file or directory name, without extensions."""
     name = PurePosixPath(path.rstrip("/")).name.split(".")[0].lower()
     return re.sub(r"[^a-z0-9]+", "-", name).strip("-")
 
@@ -622,11 +625,14 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
     for key in sorted(set(data) & set(REMOVED_TABLES)):
         raise StelaError(f"{where}: {_table(key, isinstance(data[key], list))} is not part of spec 0.2: "
                          f"{REMOVED_TABLES[key]}")
-    for key in sorted(set(data) - TOP_KEYS):   # an [[inscriptions]] typo would otherwise deliver nothing, quietly
+    for key in sorted(set(data) & set(RENAMED_TABLES)):
+        raise StelaError(f"{where}: {_table(key, True)} is now {_table(RENAMED_TABLES[key], True)}: rename the "
+                         "tables; their keys stay the same")
+    for key in sorted(set(data) - TOP_KEYS):   # a [[guides]] typo would otherwise deliver nothing, quietly
         close = difflib.get_close_matches(key, sorted(TOP_KEYS), n=1, cutoff=0.6)
         raise StelaError(f"{where}: unknown table {_table(key, isinstance(data[key], list))}"
-                         + (f" (did you mean {_table(close[0], close[0] in ('use', 'inscription', 'label'))}?)"
-                            if close else "; a stela.toml has [stela], [[inscription]], [[use]], [[label]], "
+                         + (f" (did you mean {_table(close[0], close[0] in ('use', 'guide', 'label'))}?)"
+                            if close else "; a stela.toml has [stela], [[guide]], [[use]], [[label]], "
                             "[security], [facts] and [render]"))
     raw_id = head.get("id")
     if not raw_id:
@@ -646,11 +652,11 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
     theirs = source == "package"   # a package's stela only adds: it cannot lock or override (SPEC §3.8)
 
     seen: set[str] = set()
-    for n, raw in enumerate(_list(data.get("inscription"), "[[inscription]]")):
-        w = f"{where} [[inscription]] #{n + 1}"
+    for n, raw in enumerate(_list(data.get("guide"), "[[guide]]")):
+        w = f"{where} [[guide]] #{n + 1}"
         if not isinstance(raw, dict):
             raise StelaError(f"{w}: must be a table")
-        unknown = unknown_keys(raw, INSCRIPTION_KEYS, MOVED["[[inscription]]"])
+        unknown = unknown_keys(raw, GUIDE_KEYS, MOVED["[[guide]]"])
         if unknown:
             raise StelaError(f"{w}: unknown keys: {unknown}")
         path = raw.get("path")
@@ -663,7 +669,7 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
         if not isinstance(ins_id, str) or not ID_RE.match(ins_id):
             raise StelaError(f"{w}: id must match {ID_RE.pattern}" + ("" if "id" in raw else
                              f"; {path} gives no usable id, so set one"))
-        w = f"{where} inscription {ins_id!r}"
+        w = f"{where} guide {ins_id!r}"
         if ins_id in seen:
             raise StelaError(f"{w}: duplicate id" + ("" if "id" in raw else
                              f" (taken from the name of {path}); set id on one of them"))
@@ -699,7 +705,7 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
         for ref in overrides:
             split_ref(ref)
         overrides = ["#".join((normalize_purl(r.split("#")[0]), r.split("#")[1])) for r in overrides]
-        ins = Inscription(id=ins_id, kind=kind, path=path,
+        ins = Guide(id=ins_id, kind=kind, path=path,
                           description=_line(raw.get("description", ""), f"{w}: description"),
                           load=load, locked=locked and not theirs, overrides=[] if theirs else overrides, when=when,
                           tool=tool, args=_strs(raw.get("args"), f"{w}.args"), covers=covers, index=n, stela=s)
@@ -707,9 +713,9 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
         if ins.hidden:
             s.warnings.append(f"{w}: {ins.hidden}: text an agent reads but a reviewer does not see"
                               + ("" if source == "workspace" else "; not delivered"))
-        s.inscriptions.append(ins)
-    for ins in s.inscriptions:
+        s.guides.append(ins)
+    for ins in s.guides:
         missing = [c for c in ins.covers if c not in seen]
         if missing:
-            raise StelaError(f"{where} inscription {ins.id!r}: covers unknown ids: {', '.join(missing)}")
+            raise StelaError(f"{where} guide {ins.id!r}: covers unknown ids: {', '.join(missing)}")
     return s
