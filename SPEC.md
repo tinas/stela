@@ -377,7 +377,7 @@ The lock is an input as well as a record:
 
 - **Pinning.** When a repository's `from` matches an entry, a resolver MUST check out the locked `commit`, even if the tag now names another commit, such as a moved tag. It resolves the tag again only when the workspace changed `from`, or when asked to update.
 - **Frozen.** A resolver SHOULD offer a mode for CI that fails, instead of changing the lock, when the lock is missing or differs from what resolution finds, naming each difference, such as content that changed under the same version.
-- **Install.** A resolver SHOULD offer an operation that makes the locked guidance available in `.stela/` without writing the lock or any delivered file, for session-start hooks and setup steps, where dependencies may not be installed yet. It reports how the lock differs from what it found. It MUST NOT make available a stela whose content differs from the lock under the same version and commit (§10.6).
+- **Install.** A resolver SHOULD offer an operation that makes the locked guidance available in `.stela/` without writing the lock or any delivered file, for session-start hooks and setup steps, where dependencies may not be installed yet. It reports how the lock differs from what it found, and every file that a delivered part names and that is still not available, in a form a session-start hook can pass to the agent. It MUST NOT make available a stela whose content differs from the lock under the same version and commit (§10.6).
 - A package's stela is pinned by the package manager's own lock file; the `digest` detects content that changed under the same version.
 - A lock of an earlier `lock-version` that the resolver knows pins nothing, and the resolver rewrites it.
 
@@ -392,6 +392,7 @@ A resolver delivers the active guidance through the files agents already read: t
 - Skills are placed, whole, where agents discover skills, under the `name` in their `SKILL.md`.
 - Every delivered part names its ref, its source kind and its labels (§10.4), and the order of §7.6 is kept.
 - Every file that a delivered part names is readable at a stable path inside the workspace once the install operation (§8) has run, and no two stelas' delivered files share a path: a resolver reports an error instead of letting one replace the other.
+- Missing guidance is never silent. Where a delivered part names a file that only the install operation makes available, it also tells the agent that a missing file means the guidance is not installed, and to tell the user.
 - Text from a stela MUST NOT change what it is written into: a resolver escapes or rejects content that would end a generated block early or add metadata to a generated file, such as front matter keys.
 - Generated files and blocks are marked as generated. A resolver MUST NOT modify anything outside what it generated, and MUST remove what it generated before that is no longer delivered.
 
@@ -405,7 +406,7 @@ The reference resolver writes the following (informative), for every agent unles
 | `.agents/skills/<name>/`, `.claude/skills/<name>/`, each with a `.stela-generated` marker | Codex, Cursor, GitHub Copilot; Claude Code | Skills |
 | `.stela/<slug>/` | Everything above | The one copy of each file of another stela that a delivered part names, rebuilt from the lock like `node_modules`, and not committed; `.stela/cache/` holds git checkouts |
 
-A resolver runs where the workspace chooses, typically: after dependencies change, to update the lock and the delivered files; at the start of an agent session and in setup steps, the install operation of §8, without which an agent finds the workspace's own guidance but not other stelas'; in CI, the frozen mode; and after each agent edit, the checks, with a failure reported back to the agent. Hooks are configured by the workspace's owner; a stela can never install one.
+A resolver runs where the workspace chooses, typically: after dependencies change, to update the lock and the delivered files; at the start of an agent session and in setup steps, the install operation of §8, without which an agent finds the workspace's own guidance but not other stelas', and is told so; in CI, the frozen mode; and after each agent edit, the checks, with a failure reported back to the agent. Hooks are configured by the workspace's owner; a stela can never install one.
 
 ## 10. Security
 

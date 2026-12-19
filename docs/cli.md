@@ -51,10 +51,13 @@ It warns when the always-on guidance is over `render.budget`, and when a stela l
 ## install
 
 ```
-stela install [--quiet]
+stela install [--quiet] [--hook]
 ```
 
-Rebuilds `.stela/` from `stela.lock`, like `npm ci`, and changes no committed file. Use it in session-start hooks and in cloud agents' setup steps. When `stela.lock` lists something it cannot find, such as a package that is not installed yet, it says so and exits with status 1, but still installs what it found. It never installs content that differs from `stela.lock` under the same version and commit.
+Rebuilds `.stela/` from `stela.lock`, like `npm ci`, and changes no committed file. Use it in session-start hooks and in cloud agents' setup steps. When `stela.lock` lists something it cannot find, such as a package that is not installed yet, it says so, names every file that `AGENTS.md` and the rule files point to and that is still not in `.stela/`, and exits with status 1, but still installs what it found. It never installs content that differs from `stela.lock` under the same version and commit.
+
+- `--quiet` prints nothing unless something is missing.
+- `--hook` is for an agent's session-start hook, whose output the agent reads: it always exits with status 0, prints nothing when every file is in place, and otherwise prints, on standard output, the files that are missing and why, and asks the agent to tell the user.
 
 ## update
 

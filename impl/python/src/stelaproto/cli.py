@@ -11,7 +11,7 @@ from . import __version__
 from .core import SPEC_VERSIONS, StelaError, load_stela
 from .diff import guidance_diff
 from .facts import target_facts
-from .render import install, sync
+from .render import install, missing_guidance, sync
 from .resolve import label, load_workspace, lock_changes, render_lock, resolve
 from .run import changed_files, run_checks, run_evals
 
@@ -85,16 +85,53 @@ def cmd_sync(args) -> int:
     return 0
 
 
+def _listed(paths: list[str], most: int = 10) -> list[str]:
+    return [f"  {p}" for p in paths[:most]] + ([f"  and {len(paths) - most} more"] if len(paths) > most else [])
+
+
+def _missing_lines(missing: list[str]) -> list[str]:
+    n = len(missing)
+    return [f"{n} {'file' if n == 1 else 'files'} that AGENTS.md and the rule files name "
+            f"{'is' if n == 1 else 'are'} not in .stela/, so agents do not get that guidance:", *_listed(missing)]
+
+
+def _install_hook(root: Path) -> int:
+    """`stela install --hook`, for an agent's session-start hook. What it prints goes to the agent (Claude Code adds
+    a SessionStart hook's standard output to the session when it exits with 0), so it prints only what the agent
+    must tell the user, and never fails the session."""
+    try:
+        problems = install(load_workspace(root))
+    except StelaError as e:
+        print(f"Stela could not install guidance from other stelas, so this session may not have it: {e}\n"
+              "Tell the user before you start.")
+        return 0
+    missing = missing_guidance(root)
+    if missing:
+        first, *rest = _missing_lines(missing)
+        print("\n".join([f"Stela's guidance is not fully installed. {first}", *rest]
+                        + (["Why:", *_listed(problems)] if problems else [])
+                        + ["Tell the user before you start. Usually dependencies are not installed yet: install "
+                           "them, then run `stela install`."]))
+    return 0
+
+
 def cmd_install(args) -> int:
-    ws = load_workspace(_root(args))
+    root = _root(args)
+    if args.hook:
+        return _install_hook(root)
+    ws = load_workspace(root)
     for w in ws.warnings:
         print(f"warning: {w}", file=sys.stderr)
     problems = install(ws)
-    if problems:
-        print("stela.lock does not match this workspace; .stela/ holds what was found, and no committed "
-              "file was changed:", file=sys.stderr)
-        for line in problems:
-            print(f"  {line}", file=sys.stderr)
+    missing = missing_guidance(ws.root)
+    if problems or missing:
+        if problems:
+            print("stela.lock does not match this workspace; .stela/ holds what was found, and no committed "
+                  "file was changed:", file=sys.stderr)
+            for line in problems:
+                print(f"  {line}", file=sys.stderr)
+        for line in _missing_lines(missing) if missing else []:
+            print(line, file=sys.stderr)
         print("Install dependencies first, or run `stela sync` to update stela.lock and the agent files.",
               file=sys.stderr)
         return 1
@@ -235,6 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     sp = add("install", cmd_install,
              "rebuild .stela/ from stela.lock without changing committed files (for hooks and setup steps)")
     sp.add_argument("--quiet", action="store_true", help="print nothing unless stela.lock does not match")
+    sp.add_argument("--hook", action="store_true",
+                    help="for an agent's session-start hook: always exit 0, and print to standard output, for the "
+                         "agent, only the guidance that is still missing")
     sp = add("update", cmd_sync, "read each repository at the commit its tag names now, then sync")
     sp.add_argument("--quiet", action="store_true", help="print nothing but warnings")
     sp.set_defaults(update=True)

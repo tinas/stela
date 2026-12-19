@@ -221,14 +221,14 @@ Run `stela install` where an agent's environment starts: in a cloud agent's setu
 {
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command",
-      "command": "if command -v stela >/dev/null; then stela install --quiet; fi" }] }],
+      "command": "if command -v stela >/dev/null; then stela install --hook; else echo 'Stela is not installed, so the guidance that AGENTS.md names under .stela/ is missing from this session. Tell the user: https://github.com/tinas/stela/blob/main/docs/getting-started.md'; fi" }] }],
     "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write", "hooks": [{ "type": "command",
       "command": "if command -v stela >/dev/null; then stela check --hook; fi" }] }]
   }
 }
 ```
 
-Both do nothing on machines without Stela. When a check fails, `stela check --hook` exits with status 2, and Claude Code shows the findings to the agent. A hook never runs `stela sync`: a session can start in a fresh clone, before `npm install` or the first Maven build, and a sync there would remove those dependencies' guidance from the committed files.
+Missing guidance is never silent. Claude Code gives the agent what a session-start hook prints, so `stela install --hook` prints nothing when everything is installed, and otherwise names the files that are missing and why, such as a package that is not installed yet; on a machine without Stela, the hook says that instead. Agents without a session hook, such as Codex, Cursor and Copilot in a fresh clone, read the same rule in `AGENTS.md` and the rule files: a file under `.stela/` that is missing means the guidance is not installed, and they tell the user. When a check fails, `stela check --hook` exits with status 2, and Claude Code shows the findings to the agent. A hook never runs `stela sync`: a session can start in a fresh clone, before `npm install` or the first Maven build, and a sync there would remove those dependencies' guidance from the committed files.
 
 ## 6. Ship guidance inside a library
 

@@ -296,7 +296,7 @@ $ bin/stela check --root examples/dashboards/campaign-dashboard src/modules/camp
 
 Each repository treats Stela like a package manager: `stela.toml`, `stela.lock` and the generated agent files are committed, and `.stela/`, like `node_modules`, is rebuilt from the lock by `stela install`. The dashboards' `package.json` runs `stela sync` after every `npm install`, so `stela.lock` follows the installed packages. The Java services have no install hook; there the dependency-update job runs `stela sync`. CI runs `stela sync --frozen` everywhere, which fails when `stela.lock` is stale.
 
-A session hook runs `stela install`, never `stela sync`: in a fresh clone, before `npm install`, a sync would drop the packages' guidance from the committed files. Install says what it cannot find yet, installs the rest, and changes nothing committed (`git checkout examples` brings `node_modules/` back):
+A session hook runs `stela install`, never `stela sync`: in a fresh clone, before `npm install`, a sync would drop the packages' guidance from the committed files. Install says what it cannot find yet, installs the rest, and changes nothing committed (`git checkout examples` brings `node_modules/` back). With `--hook`, as the session hook runs it, it says the same to the agent, on standard output, and asks it to tell the user:
 
 <!-- doctest: cwd=. -->
 ```console
@@ -305,10 +305,22 @@ $ bin/stela install --root examples/dashboards/campaign-dashboard
 warning: package.json is here, but there is no node_modules/ or package-lock.json (install dependencies first). Guidance that depends on npm packages is left out.
 stela.lock does not match this workspace; .stela/ holds what was found, and no committed file was changed:
   pkg:npm/@acme/ui-kit 2.0.0: in stela.lock, but the package is not installed
+3 files that AGENTS.md and the rule files name are not in .stela/, so agents do not get that guidance:
+  .stela/pkg-github-acme-community-guides/ag-grid/single-entry.md
+  .stela/pkg-github-acme-community-guides/tanstack-query/query-keys.md
+  .stela/pkg-npm-acme-ui-kit/agents/index.md
 Install dependencies first, or run `stela sync` to update stela.lock and the agent files.
+$ bin/stela install --hook --root examples/dashboards/campaign-dashboard
+Stela's guidance is not fully installed. 3 files that AGENTS.md and the rule files name are not in .stela/, so agents do not get that guidance:
+  .stela/pkg-github-acme-community-guides/ag-grid/single-entry.md
+  .stela/pkg-github-acme-community-guides/tanstack-query/query-keys.md
+  .stela/pkg-npm-acme-ui-kit/agents/index.md
+Why:
+  pkg:npm/@acme/ui-kit 2.0.0: in stela.lock, but the package is not installed
+Tell the user before you start. Usually dependencies are not installed yet: install them, then run `stela install`.
 ```
 
-[campaign-dashboard/.claude/settings.json](dashboards/campaign-dashboard/.claude/settings.json) adds two Claude Code hooks: `stela install` when a session starts, and `stela check --hook` after every edit, which runs the checks. When one fails, it exits with status 2, and Claude Code shows the findings to the agent:
+[campaign-dashboard/.claude/settings.json](dashboards/campaign-dashboard/.claude/settings.json) adds two Claude Code hooks: `stela install --hook` when a session starts, which tells the agent what guidance is still missing and why, and `stela check --hook` after every edit, which runs the checks. When one fails, it exits with status 2, and Claude Code shows the findings to the agent:
 
 <!-- doctest: skip: needs Semgrep and a file that is not committed -->
 ```console

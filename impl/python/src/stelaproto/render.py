@@ -61,6 +61,29 @@ def _rule_name(target: str, ins: Inscription) -> str:
 
 
 GITIGNORE = "# Rebuilt by `stela install` or `stela sync` from stela.lock, like node_modules.\n*\n"
+# What an agent is told about .stela/, which a fresh clone does not have (SPEC §9): a missing file must be said.
+MISSING_NOTE = ("Files under `.stela/` are not committed: `stela install` puts them there from `stela.lock`. If one "
+                "of them is missing, Stela's guidance is not installed: tell the user, and suggest `stela install`, "
+                "before you go on without it.")
+RULE_MISSING_NOTE = "If that file is missing, Stela's guidance is not installed: tell the user, and suggest `stela install`."
+
+
+def missing_guidance(root: Path) -> list[str]:
+    """Files under .stela/ that the committed agent files name and that are not there: in a fresh clone before
+    `stela install`, or before dependencies are installed. An agent there finds a pointer, and no guidance."""
+    texts = []
+    agents_md = root / "AGENTS.md"
+    if agents_md.is_file():
+        text = agents_md.read_text(encoding="utf-8", errors="replace")
+        if BEGIN in text and END in text:
+            texts.append(text.split(BEGIN, 1)[1].split(END, 1)[0])
+    for sub in TARGET_DIRS.values():
+        for f in sorted((root / sub).glob("stela-*")) if (root / sub).is_dir() else []:
+            text = f.read_text(encoding="utf-8", errors="replace")
+            if MARK in text:
+                texts.append(text)
+    named = {m for text in texts for m in STELA_REF_RE.findall(text)}
+    return sorted(p for p in named if not (root / p).is_file())
 
 
 def _stela_targets(ws: Workspace) -> dict[str, Inscription]:
@@ -181,6 +204,7 @@ def agents_md_block(ws: Workspace, decisions: list[Decision], demoted: set[str] 
              "general to specific: "
              "when two parts conflict, the later one wins. To see exactly what applies to one file, run "
              "`stela resolve <file> --task <task>`.", ""]
+    intro = len(lines)
     if always:   # an import, not a copy: Claude Code (through CLAUDE.md) and Copilot load each file on their own
         lines += ["### Always", "", "Read these files before any task.", ""]
         for d in always:
@@ -212,6 +236,8 @@ def agents_md_block(ws: Workspace, decisions: list[Decision], demoted: set[str] 
             on = f" on `{', '.join(d.globs)}`" if d.globs else ""
             lines.append(f"- **{d.ins.title}**{on}: `{d.ins.tool}` _({_source(d.ins)})_")
         lines.append("")
+    if any(STELA_REF_RE.search(line) for line in lines):   # a fresh clone has no .stela/: say so, never fail silently
+        lines[intro:intro] = [MISSING_NOTE, ""]
     lines.append(END)
     return "\n".join(lines) + "\n"
 
@@ -251,11 +277,14 @@ def _rule_file(target: str, d: Decision, ws: Workspace) -> str:
         globs = ",".join(g for glob in d.globs for g in expand_braces(glob))
         head = ["---", f"description: {q(ins.title)}", f"globs: {globs}", "alwaysApply: false", "---"]
     body = [f"<!-- {MARK} from {_source(ins).replace('`', '')}. Do not edit. -->", ""]
+    where = _location(ws, ins)
     if _inlined(ins):   # a pointer, not a copy: the text exists once, in the stela or in .stela/
-        body.append(f"Before you edit this file, read `{_location(ws, ins)}`: {ins.title}.\n")
+        body.append(f"Before you edit this file, read `{where}`: {ins.title}.")
     else:
-        body.append(f"Read `{_location(ws, ins)}` ({ins.title}) when it is relevant to this file.\n")
-    return "\n".join(head + body)
+        body.append(f"Read `{where}` ({ins.title}) when it is relevant to this file.")
+    if STELA_REF_RE.fullmatch(where):
+        body.append(RULE_MISSING_NOTE)
+    return "\n".join(head + body) + "\n"
 
 
 def _current_lock(ws: Workspace) -> str | None:

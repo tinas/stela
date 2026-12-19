@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **One schema URL per spec version** ([D37](docs/decisions.md)). The JSON schemas are now in `schema/<spec>/`, at URLs that never change, so an editor checks each `stela.toml` against the spec it declares, not the latest one. A 0.2 manifest's first line is `#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json`; 0.2.0-alpha.1 documented `…/schema/stela.schema.json`, which is spec 0.1's again, so 0.1 manifests that point there are right as they are.
+- **Missing guidance is never silent** ([D38](docs/decisions.md)). In a clone without `.stela/`, `AGENTS.md` and the rule files now tell the agent that a missing file under `.stela/` means the guidance is not installed, and to tell the user. `stela install --hook`, for session-start hooks, always exits with status 0 and tells the agent which files are still missing and why; `stela install` names them too. Run `stela sync` to update the generated files, and change the session hook in `.claude/settings.json` as [getting started](docs/getting-started.md#5-let-stela-run-on-its-own) shows.
 
 ## 0.2.0-alpha.1
 

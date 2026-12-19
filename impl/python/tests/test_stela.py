@@ -1125,6 +1125,50 @@ class Rendering(TempDir):
         self.assertEqual({p: p.read_bytes() for p in committed if p.exists() and "node_modules" not in p.parts},
                          {p: b for p, b in committed.items() if "node_modules" not in p.parts})
 
+    def test_missing_guidance_is_never_silent(self):
+        """A fresh clone has no .stela/ (SPEC §9): the agent files say what a missing file means, and the session
+        hook tells the agent which guidance is missing and why (D38)."""
+        from stelaproto.render import MISSING_NOTE, RULE_MISSING_NOTE
+        app = copy_examples(self.tmp) / "dashboards/campaign-dashboard"
+        shutil.rmtree(app / ".stela", ignore_errors=True)
+        self.assertIn(MISSING_NOTE, (app / "AGENTS.md").read_text())
+        rules = app / ".claude/rules"
+        self.assertIn(RULE_MISSING_NOTE, (rules / "stela-pkg-npm-acme-ui-kit-index.md").read_text())
+        self.assertNotIn(RULE_MISSING_NOTE,   # the repository's own file is committed: nothing to install
+                         (rules / "stela-pkg-github-acme-campaign-dashboard-module-architecture.md").read_text())
+
+        # Everything installed: the hook says nothing, so the session's context stays clean.
+        self.assertEqual(self.cli("install", "--hook", "--root", str(app)), (0, "", ""))
+        # Before `npm install`: the hook tells the agent, on standard output, and never fails the session.
+        shutil.rmtree(app / ".stela")
+        shutil.rmtree(app / "node_modules")
+        code, out, err = self.cli("install", "--hook", "--root", str(app))
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("3 files that AGENTS.md and the rule files name are not in .stela/", out)
+        self.assertIn("  .stela/pkg-npm-acme-ui-kit/agents/index.md\nWhy:\n"
+                      "  pkg:npm/@acme/ui-kit 2.0.0: in stela.lock, but the package is not installed\n", out)
+        self.assertIn("Tell the user before you start.", out)
+        self.assertNotIn("org-stela", out)   # what could be installed was
+        code, out, err = self.cli("install", "--quiet", "--root", str(app))
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("3 files that AGENTS.md and the rule files name are not in .stela/", err)
+        # A broken stela.toml: the agent hears about it, and the session still starts.
+        (app / "stela.toml").write_text((app / "stela.toml").read_text() + "\noops = 1\n")
+        code, out, err = self.cli("install", "--hook", "--root", str(app))
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(out.startswith("Stela could not install guidance from other stelas"), out)
+
+        # A repository that reads only its own guidance has nothing to install, and is told nothing about it.
+        own = self.tmp / "own"
+        write(own, {"stela.toml": '[stela]\nspec = "0.2"\nid = "pkg:github/acme/own"\n'
+                                  '[[inscription]]\npath = "a.md"\n[[inscription]]\nid = "s"\npath = "s.md"\n'
+                                  'when.paths = ["src/**"]\n',
+                    "a.md": "# A\n", "s.md": "# S\n"})
+        sync(load_workspace(own))
+        self.assertNotIn(MISSING_NOTE, (own / "AGENTS.md").read_text())
+        self.assertNotIn(RULE_MISSING_NOTE, (own / ".claude/rules/stela-pkg-github-acme-own-s.md").read_text())
+        self.assertEqual(self.cli("install", "--hook", "--root", str(own)), (0, "", ""))
+
     def test_install_leaves_out_content_that_differs_from_the_lock(self):
         app = copy_examples(self.tmp) / "dashboards/campaign-dashboard"
         shutil.rmtree(app / ".stela", ignore_errors=True)

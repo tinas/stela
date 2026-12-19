@@ -4,6 +4,8 @@
 
 This block comes from 5 stelas listed in `stela.lock`. It runs from general to specific: when two parts conflict, the later one wins. To see exactly what applies to one file, run `stela resolve <file> --task <task>`.
 
+Files under `.stela/` are not committed: `stela install` puts them there from `stela.lock`. If one of them is missing, Stela's guidance is not installed: tell the user, and suggest `stela install`, before you go on without it.
+
 ### Always
 
 Read these files before any task.

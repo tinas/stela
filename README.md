@@ -218,14 +218,14 @@ An agent does not run Stela: it reads files.
 | **Ask** | The agent, when it needs to | Conditional guidance appears as "When …, read …" pointers, and skills are in the folders where agents discover them. An agent can also run `stela resolve <file> --task <task>`. |
 | **Enforce** | Hooks and CI, not the agent's goodwill | `stela check` runs the checks; as a Claude Code hook, a failure goes back to the agent. In CI, `stela sync --frozen` fails when guidance changed without a sync. |
 
-The repository's own guidance is read where it is. Other stelas' guidance is in `.stela/` once `stela install` has run, from a session hook or a setup step.
+The repository's own guidance is read where it is. Other stelas' guidance is in `.stela/` once `stela install` has run, from a session hook or a setup step. Until it has, the generated files tell the agent that the guidance is missing, and to tell you.
 
 ## Where Stela runs
 
 | When | What runs |
 |---|---|
 | Dependencies change | `stela sync`: from an npm `postinstall` script, the dependency-update job, or by hand |
-| An agent session starts | `stela install`: from a session hook or a cloud agent's setup step. It never changes committed files, so a fresh clone cannot lose guidance. |
+| An agent session starts | `stela install`: from a session hook (`--hook`, which tells the agent what is still missing) or a cloud agent's setup step. It never changes committed files, so a fresh clone cannot lose guidance. |
 | A pull request is opened | the GitHub Action, or `stela sync --frozen` and a check that nothing changed (`git status --porcelain`), in any CI |
 | An agent edits a file | `stela check --hook`, whose failures go back to the agent |
 

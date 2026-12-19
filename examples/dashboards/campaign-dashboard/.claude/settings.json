@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "if command -v stela >/dev/null; then stela install --quiet; fi" }
+          { "type": "command", "command": "if command -v stela >/dev/null; then stela install --hook; else echo 'Stela is not installed, so the guidance that AGENTS.md names under .stela/ is missing from this session. Tell the user: https://github.com/tinas/stela/blob/main/docs/getting-started.md'; fi" }
         ]
       }
     ],
