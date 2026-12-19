@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "if command -v stela >/dev/null; then stela sync --quiet; fi" }
+          { "type": "command", "command": "if command -v stela >/dev/null; then stela install --quiet; fi" }
         ]
       }
     ],

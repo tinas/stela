@@ -32,8 +32,16 @@ digest = "sha256:d73d1de6cbf4bd6893abbda7576ce85458a079921b59a001a706b4cba64a1b0
 inscriptions = ["principles", "no-secrets", "review"]
 
 [[stela]]
+id = "pkg:github/acme/qa-stela"
+version = "1.2.0"
+source = "use"
+origin = "../acme-qa-stela"
+digest = "sha256:e7d6c5b40c2b5ea2130fb5ebd8dffbea604bbafc148bd75ef535ba2ce123bffa"
+inscriptions = ["e2e", "no-fixed-waits"]
+
+[[stela]]
 id = "pkg:github/acme/ui-app"
 source = "workspace"
 origin = "stela.toml"
-digest = "sha256:b0c1865c11713ed65b428113b6383dff81674613abb3927ed0bf1a73f8a30327"
+digest = "sha256:64c96c28fa85301ddb5135381087fc49d4e1bb22402c18e4005285b9745aac9f"
 inscriptions = ["module-architecture", "query-conventions"]

@@ -25,6 +25,12 @@ when.paths = ["**/db/migration/**"]
 when.deps = ["pkg:maven/org.flywaydb/flyway-core"]
 
 [[inscription]]
+id = "append-only"
+kind = "eval"
+path = "evals/append-only.toml"
+covers = ["migrations"]
+
+[[inscription]]
 id = "transactional-private"
 kind = "check"
 path = "checks/transactional-private.yml"

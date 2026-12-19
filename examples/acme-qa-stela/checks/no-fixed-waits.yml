@@ -1,0 +1,6 @@
+rules:
+  - id: no-fixed-waits
+    languages: [typescript]
+    severity: ERROR
+    message: "A fixed wait makes end-to-end tests slow and flaky. Wait for a visible state with expect(...) instead."
+    pattern: $PAGE.waitForTimeout(...)

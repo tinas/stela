@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -12,8 +15,8 @@ jobs:
       matrix:
         python: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: ${{ matrix.python }}
       - name: Unit and conformance tests
@@ -23,15 +26,26 @@ jobs:
           for ws in examples/ui-app examples/campaign-service examples/report-engine; do
             bin/stela lock --check --root "$ws"
           done
+      - name: The documented outputs are real
+        run: python scripts/check_docs.py
       - name: Evals pass with the example agent
-        run: bin/stela eval --root examples/ui-app --agent "python3 $PWD/examples/agents/naive-agent.py"
+        run: |
+          bin/stela eval --root examples/ui-app/node_modules/@acme/ui-kit --agent "python3 $PWD/examples/agents/naive-agent.py"
+          bin/stela eval --root examples/acme-backend-stela --agent "python3 $PWD/examples/agents/naive-agent.py"
       - name: Example checks pass with real Semgrep, and catch a broken file
         run: |
           pip install semgrep
           bin/stela check --root examples/ui-app src/modules/campaigns/campaign-filters.vue
           bin/stela check --root examples/campaign-service src/main/java/com/acme/budget/BudgetService.java
+          bin/stela check --root examples/ui-app e2e/campaign-filters.spec.ts
           printf '<AcSelect v-model="s" :options="c" />\n' > examples/ui-app/src/broken.vue
           if bin/stela check --root examples/ui-app src/broken.vue; then echo "expected a failure"; exit 1; fi
+          printf 'test("t", async ({ page }) => { await page.waitForTimeout(500) })\n' > examples/ui-app/e2e/broken.spec.ts
+          if bin/stela check --root examples/ui-app e2e/broken.spec.ts; then echo "expected a failure"; exit 1; fi
+      - name: The action works on an example workspace
+        uses: ./
+        with:
+          root: examples/report-engine
       - name: Generated files are up to date
         run: |
           for ws in examples/ui-app examples/campaign-service examples/report-engine; do bin/stela sync --frozen --quiet --root "$ws"; done

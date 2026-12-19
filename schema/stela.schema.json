@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/tinas/stela/blob/main/schema/stela.schema.json",
+  "$id": "https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json",
   "title": "stela.toml",
   "description": "Stela manifest, spec 0.1. TOML editors such as Taplo and Tombi can validate stela.toml against this schema.",
   "type": "object",
@@ -26,7 +26,8 @@
           "type": "string"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
         },
         "describes": {
           "$ref": "#/$defs/purl"
@@ -60,22 +61,84 @@
         "$ref": "#/$defs/location"
       }
     },
-    "checks": {
+    "trust": {
       "type": "object",
       "additionalProperties": false,
+      "description": "Workspace stela only (SPEC §4, §10).",
       "properties": {
-        "allow": {
+        "packages": {
           "type": "array",
           "items": {
             "type": "string",
+            "pattern": "^pkg:"
+          },
+          "description": "Installed packages whose stelas are read: purls, or prefixes ending in *. Default: none."
+        },
+        "signers": {
+          "type": "string",
+          "description": "An SSH allowed-signers file; every git source must be signed by a key in it."
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only (SPEC §4, §10.1).",
+      "properties": {
+        "allow": {
+          "type": "object",
+          "description": "Tools that checks from packages and overlays may run, mapped to the arguments they run with. {path} and {files} are expanded.",
+          "propertyNames": {
             "pattern": "^[^/\\\\]+$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "labeler": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/location"
+      },
+      "description": "Workspace stela only: labelers to trust (SPEC §11.2)."
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only (SPEC §11.2).",
+      "properties": {
+        "block": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Label values that exclude a stela. Default [\"suspicious\"]."
+        }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only: where to read dependency facts from (SPEC §6.1).",
+      "properties": {
+        "sbom": {
+          "type": "array",
+          "description": "CycloneDX JSON SBOMs, relative to the workspace root; globs allowed. Default: bom.json, sbom.json, *.cdx.json, target/bom.json, build/reports/bom.json, build/reports/cyclonedx/bom.json.",
+          "items": {
+            "type": "string",
+            "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$)).+$"
           }
         }
       }
     },
     "render": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "targets": {
           "type": "array",
@@ -90,8 +153,18 @@
         },
         "vendor": {
           "type": "boolean"
+        },
+        "budget": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tokens of global always content before stela sync warns. Default 4000."
+        },
+        "demote": {
+          "type": "boolean",
+          "description": "Over budget, list the least specific always content as pointers instead of inlining it. Default false."
         }
-      }
+      },
+      "description": "Settings of the resolver that delivers guidance (SPEC §9); resolvers define the keys. Those of the reference resolver are listed."
     },
     "inscription": {
       "type": "array",
@@ -103,7 +176,8 @@
   "$defs": {
     "purl": {
       "type": "string",
-      "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/[^@#?]+$"
+      "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
+      "description": "A purl without version, qualifiers or subpath."
     },
     "vers": {
       "type": "string",
@@ -117,10 +191,12 @@
           "type": "string"
         },
         "git": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[^-]"
         },
         "rev": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[^-]"
         }
       },
       "oneOf": [
@@ -182,14 +258,39 @@
         "paths": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
           }
         },
         "langs": {
           "type": "array",
           "items": {
-            "type": "string"
-          }
+            "enum": [
+              "c",
+              "cpp",
+              "csharp",
+              "css",
+              "dart",
+              "go",
+              "html",
+              "java",
+              "js",
+              "kotlin",
+              "markdown",
+              "php",
+              "python",
+              "ruby",
+              "rust",
+              "scala",
+              "sql",
+              "svelte",
+              "swift",
+              "ts",
+              "vue",
+              "yaml"
+            ]
+          },
+          "description": "Language ids from SPEC Appendix A."
         },
         "tasks": {
           "type": "array",
@@ -241,7 +342,8 @@
           "type": "string"
         },
         "summary": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
         },
         "load": {
           "enum": [

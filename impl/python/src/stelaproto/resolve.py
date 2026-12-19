@@ -1,38 +1,43 @@
-"""Discovery, selection, precedence and the lock file (SPEC §3.1, §5, §6, §7)."""
+"""Discovery, selection, precedence and the lock file (SPEC §7, §8, §10)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .core import (Inscription, Stela, StelaError, glob_match, lang_globs, load_stela, short_name,
-                   vers_contains)
-from .facts import Dep, Facts, dependency_stela_dir, workspace_deps
+from .core import (ROOT_ONLY_KEYS, Inscription, Stela, StelaError, glob_match, lang_globs, load_stela, parse_vers,
+                   short_name, slug, split_purl, vers_contains)
+from .facts import Dep, Facts, dependency_stela_dir, dependency_warnings, workspace_deps
 
 RANK = {"overlay": 100, "dependency": 200, "use": 300, "workspace": 1000}
-SKIP_DIRS = {".git", ".stela", "node_modules", "target", "build", "dist", ".venv", "venv", "__pycache__", ".gradle"}
+LOCK_VERSION = 1
+SKIP_DIRS = {"node_modules", "vendor", "target", "build", "dist", "venv", "__pycache__"}  # and every hidden directory
+GIT_PROTOCOLS = ["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always",
+                 "-c", "protocol.file.allow=always"]  # never ext::, which runs commands, or unencrypted git://
 
 
 @dataclass
 class Workspace:
     root: Path
     stela: Stela | None
-    stelae: list[Stela]
+    stelas: list[Stela]
     deps: dict[str, Dep]
     warnings: list[str] = field(default_factory=list)
-    skipped: list[tuple[Stela, str]] = field(default_factory=list)  # overlays that did not apply
+    skipped: list[tuple[Stela, str]] = field(default_factory=list)  # overlays that did not apply, blocked stelas
+    labelers: list = field(default_factory=list)
 
     @property
     def targets(self) -> list[str]:
         return self.stela.render_targets if self.stela else ["agents-md"]
 
     @property
-    def checks_allow(self) -> list[str]:
-        return self.stela.checks_allow if self.stela else []
+    def checks_allow(self) -> dict[str, list[str]]:
+        return self.stela.checks_allow if self.stela else {}
 
     @property
     def vendor(self) -> bool:
@@ -61,7 +66,22 @@ class Resolution:
 # ------------------------------------------------------------------ discovery
 
 def _git(*args: str, check: bool = False) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=check)
+    # Never prompt for credentials: hooks and CI have nobody to answer, and would hang.
+    return subprocess.run(["git", *GIT_PROTOCOLS, *args], capture_output=True, text=True, check=check,
+                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+
+
+def _verify_signature(dest: Path, url: str, rev: str, commit: str, signers: Path) -> None:
+    """The locked commit, or the tag `rev` names when it points to that commit, must carry an SSH signature by a
+    key in `signers`, an allowed-signers file (SPEC §10.3)."""
+    trusted = ["-c", f"gpg.ssh.allowedSignersFile={signers}", "-C", str(dest)]
+    if _git(*trusted, "verify-commit", commit).returncode == 0:
+        return
+    tag = _git("-C", str(dest), "rev-parse", "--verify", "--quiet", f"refs/tags/{rev}^{{commit}}").stdout.strip()
+    if tag == commit and _git(*trusted, "verify-tag", f"refs/tags/{rev}").returncode == 0:
+        return
+    raise StelaError(f"{url}@{commit[:12]}: neither the commit nor the tag {rev!r} is signed by a key in "
+                     f"{signers.name} ([trust] signers)")
 
 
 def _git_location(root: Path, url: str, rev: str, fetch: bool, pinned: str | None) -> tuple[Path, str]:
@@ -75,7 +95,7 @@ def _git_location(root: Path, url: str, rev: str, fetch: bool, pinned: str | Non
         ignore = root / ".stela" / ".gitignore"
         if not ignore.exists():  # keep the cache out of git even if this sync fails before rendering
             ignore.write_text("*\n")
-        r = _git("clone", "--quiet", "--no-checkout", url, str(dest))
+        r = _git("clone", "--quiet", "--no-checkout", "--", url, str(dest))
         if r.returncode:
             raise StelaError(f"cannot clone {url}: {r.stderr.strip()}")
         fresh = True
@@ -102,19 +122,28 @@ def _git_location(root: Path, url: str, rev: str, fetch: bool, pinned: str | Non
 
 
 def read_pins(root: Path) -> dict[str, tuple[str, str]]:
-    """git url -> (requested rev, locked commit), from an existing stela.lock."""
+    """git url -> (requested rev, locked commit), from an existing stela.lock: stelas and labelers."""
     try:
         data = tomllib.loads((root / "stela.lock").read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return {}
-    return {e["git"]: (e.get("rev", ""), e["commit"]) for e in data.get("stela", []) if "git" in e and "commit" in e}
+    if data.get("lock-version", LOCK_VERSION) != LOCK_VERSION:
+        raise StelaError(f"stela.lock has lock-version {data.get('lock-version')!r}, which this resolver does not know "
+                         f"(it writes {LOCK_VERSION}); use a newer resolver. The lock was not changed.")
+    entries = data.get("stela", []) + data.get("labeler", [])
+    return {e["git"]: (e.get("rev", ""), e["commit"]) for e in entries if "git" in e and "commit" in e}
 
 
-def _locate(root: Path, loc: dict, fetch: bool, pins: dict[str, tuple[str, str]]) -> tuple[Path, str, dict]:
+def _locate(root: Path, loc: dict, fetch: bool, pins: dict[str, tuple[str, str]],
+            signers: Path | None = None) -> tuple[Path, str, dict]:
+    """Where a [[use]], [[overlay]] or [[labeler]] entry is: a git source checked out in .stela/cache (signed by
+    `signers`, when given), or a local path."""
     if "git" in loc:
         url, rev = loc["git"], loc["rev"]
         pin = pins.get(url)
         d, commit = _git_location(root, url, rev, fetch, pin[1] if pin and pin[0] == rev else None)
+        if signers:
+            _verify_signature(d, url, rev, commit, signers)
         return d, f"{url}@{commit}", {"git": url, "rev": rev, "commit": commit}
     d = (root / loc["path"]).resolve()
     if not (d / "stela.toml").is_file() and not d.is_dir():
@@ -122,32 +151,50 @@ def _locate(root: Path, loc: dict, fetch: bool, pins: dict[str, tuple[str, str]]
     return d, loc["path"], {}
 
 
-def _nested_manifests(root: Path):
+def _nested_manifests(root: Path, skip: list[Path]):
+    """Nested workspace stelas: not in hidden or dependency directories, nor in a [[use]] or [[overlay]] path."""
     for path in sorted(root.rglob("stela.toml")):
         rel = path.parent.relative_to(root)
-        if rel.parts and not (set(rel.parts) & SKIP_DIRS):
-            yield path, rel
+        if not rel.parts or set(rel.parts) & SKIP_DIRS or any(p.startswith(".") for p in rel.parts):
+            continue
+        if any(path.parent.resolve().is_relative_to(d) for d in skip):
+            continue
+        yield path, rel
+
+
+def trusted(purl: str, patterns: list[str]) -> bool:
+    """Whether [trust] packages lists the package: a purl, or a prefix ending in `*`."""
+    return any(purl == p or (p.endswith("*") and purl.startswith(p[:-1])) for p in patterns)
+
+
+def label(purl: str, dep: Dep) -> str:
+    """`@acme/ui-kit 2.0.0`"""
+    return f"{short_name(purl)} {dep.version}"
 
 
 def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Workspace:
     """Discover every stela. Git sources stay on the commits in stela.lock unless `update` is true."""
     root = Path(root).resolve()
     pins = {} if update else read_pins(root)
-    deps = workspace_deps(root)
-    stelae: list[Stela] = []
-    warnings: list[str] = []
+    manifest = root / "stela.toml"
+    head = load_stela(manifest, "workspace") if manifest.is_file() else None
+    deps = workspace_deps(root, head.facts_sbom if head else None)
+    stelas: list[Stela] = []
+    warnings: list[str] = dependency_warnings(root, deps)
     skipped: list[tuple[Stela, str]] = []
 
     def add(s: Stela, rank: int, origin: str) -> Stela:
-        s.rank, s.origin, s.order = rank, origin, len(stelae)
+        s.rank, s.origin, s.order = rank, origin, len(stelas)
         warnings.extend(s.warnings)
-        stelae.append(s)
+        stelas.append(s)
         return s
 
-    ws_stela = None
-    if (root / "stela.toml").is_file():
-        ws_stela = add(load_stela(root / "stela.toml", "workspace"), RANK["workspace"], "stela.toml")
-    for path, rel in _nested_manifests(root):
+    ws_stela = add(head, RANK["workspace"], "stela.toml") if head else None
+    signers = (root / head.trust_signers).resolve() if head and head.trust_signers else None
+    if signers and not signers.is_file():
+        raise StelaError(f"[trust] signers: {head.trust_signers} does not exist")
+    local = [(root / loc["path"]).resolve() for loc in (head.uses + head.overlays if head else []) if "path" in loc]
+    for path, rel in _nested_manifests(root, local):
         s = add(load_stela(path, "workspace"), RANK["workspace"] + len(rel.parts), rel.as_posix() + "/stela.toml")
         s.subdir = rel.as_posix()
         if s.uses or s.overlays:
@@ -155,16 +202,20 @@ def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Work
 
     if ws_stela:
         for i, loc in enumerate(ws_stela.uses):
-            d, origin, git = _locate(root, loc, fetch, pins)
+            d, origin, git = _locate(root, loc, fetch, pins, signers)
             s = add(load_stela(d / "stela.toml", "use"), RANK["use"] + i, origin)
             s.git = git
             if s.uses or s.overlays:
-                warnings.append(f"{origin}: [[use]] and [[overlay]] inside a used stela are ignored in 0.1")
+                warnings.append(f"{origin}: [[use]] and [[overlay]] are only honored in the workspace root stela")
 
     shipped = set()
+    untrusted = []
     for purl, dep in sorted(deps.items()):
         d = dependency_stela_dir(root, dep)
         if not d:
+            continue
+        if not trusted(purl, ws_stela.trust_packages if ws_stela else []):
+            untrusted.append(short_name(purl))
             continue
         s = load_stela(d / "stela.toml", "dependency")
         if s.id != purl:
@@ -177,15 +228,14 @@ def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Work
 
     if ws_stela:
         for loc in ws_stela.overlays:
-            d, origin, git = _locate(root, loc, fetch, pins)
+            d, origin, git = _locate(root, loc, fetch, pins, signers)
             claimed: set[str] = set()
             for path in sorted(d.rglob("stela.toml")):
                 s = load_stela(path, "overlay")
                 dep = deps.get(s.describes)
                 if not dep:
                     continue
-                if s.describes in shipped:
-                    skipped.append((s, f"{short_name(s.describes)} ships its own stela"))
+                if s.describes in shipped:  # the package's own stela speaks for it
                     continue
                 if not vers_contains(s.versions, dep.version):
                     skipped.append((s, f"overlay is for versions {s.versions}, installed {dep.version}"))
@@ -197,8 +247,95 @@ def load_workspace(root: Path, fetch: bool = True, update: bool = False) -> Work
                 add(s, RANK["overlay"], f"{origin}/{path.parent.relative_to(d).as_posix()}")
                 s.git = git
 
-    stelae.sort(key=lambda s: (s.rank, s.order))
-    return Workspace(root, ws_stela, stelae, deps, warnings, skipped)
+    if untrusted:
+        warnings.append(f"{', '.join(untrusted)} ship{'s' if len(untrusted) == 1 else ''} guidance that is left out, "
+                        "because [trust] packages does not list them")
+    for s in stelas:
+        extra = sorted(s.tables & ROOT_ONLY_KEYS) if s is not ws_stela else []
+        if extra and s.source != "use":   # a used stela's [[use]] already has its own warning
+            warnings.append(f"{s.origin}: {', '.join(extra)} only apply in the workspace root stela; ignored")
+    ids: dict[str, str] = {}
+    for s in stelas:
+        if s.id in ids:
+            raise StelaError(f"two stelas have the id {s.id}: {ids[s.id]} and {s.origin}")
+        ids[s.id] = s.origin
+    _no_shared_files(stelas)
+
+    labelers = _load_labelers(root, ws_stela, fetch, pins, signers) if ws_stela else []
+    for s in list(stelas):
+        s.labels = _labels_for(s, labelers, deps) if s.source != "workspace" else []
+        blocked = [lab for lab in s.labels if lab[0] in ws_stela.labels_block]
+        if blocked:
+            value, by, note = blocked[0]
+            reason = f"labeled {value} by {by}" + (f": {note}" if note else "")
+            warnings.append(f"{s.id}: {reason}; its guidance is left out ([labels] block)")
+            stelas.remove(s)
+            skipped.append((s, reason))
+    stelas.sort(key=lambda s: (s.rank, s.id, s.order))  # equal precedence: by stela id (SPEC §7.6)
+    return Workspace(root, ws_stela, stelas, deps, warnings, skipped, labelers)
+
+
+def _no_shared_files(stelas: list[Stela]) -> None:
+    """Different stelas must never write the same delivered file (SPEC §9): `pkg:npm/acme-ui-kit` and
+    `pkg:npm/@acme/ui-kit` would share `.stela/pkg-npm-acme-ui-kit/`, and the later would replace the other."""
+    seen: dict[str, str] = {}
+    for s in stelas:   # lower case: macOS and Windows file systems ignore case
+        names = [f".stela/{slug(s.id).lower()}/"] if s.source != "workspace" else []
+        names += [f"stela-{slug(i.ref).lower()}.*" for i in s.inscriptions]
+        for name in names:
+            if seen.get(name, s.id) != s.id:
+                raise StelaError(f"{seen[name]} and {s.id} would write the same files ({name}); "
+                                 "a resolver cannot deliver both")
+            seen[name] = s.id
+
+
+# ------------------------------------------------------------------ labels (SPEC §10.4)
+
+@dataclass
+class Labeler:
+    name: str
+    origin: str
+    git: dict
+    digest: str
+    labels: list[dict]
+
+
+def _load_labelers(root: Path, ws_stela: Stela, fetch: bool, pins: dict, signers: Path | None) -> list[Labeler]:
+    out = []
+    for loc in ws_stela.labelers:
+        d, origin, git = _locate(root, loc, fetch, pins, signers)
+        path = d / "labels.toml"
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            raise StelaError(f"{origin}: cannot read labels.toml: {e}") from e
+        name = (data.get("labeler") or {}).get("name") or loc.get("git") or loc.get("path")
+        labels = []
+        for n, raw in enumerate(data.get("label") or []):
+            if not isinstance(raw, dict) or not isinstance(raw.get("stela"), str) or not isinstance(raw.get("value"), str):
+                raise StelaError(f"{origin}: label #{n + 1} needs stela and value")
+            parse_vers(raw.get("versions", "*"))
+            labels.append({**raw, "stela": split_purl(raw["stela"])[0]})
+        out.append(Labeler(name, origin, git, "sha256:" + _sha(path.read_bytes()), labels))
+    return out
+
+
+def _labels_for(s: Stela, labelers: list[Labeler], deps: dict[str, Dep]) -> list[tuple[str, str, str]]:
+    """Labels that apply to `s`. `versions` is matched against the installed package for dependency and overlay
+    stelas, and against the stela's own `version` for used stelas."""
+    package = deps.get(s.describes or s.id) if s.source in ("dependency", "overlay") else None
+    version = package.version if package else (s.version or "0")
+    out, digest = [], None
+    for labeler in labelers:
+        for lab in labeler.labels:
+            if lab["stela"] != s.id or not vers_contains(lab.get("versions", "*"), version):
+                continue
+            if lab.get("digest"):
+                digest = digest or stela_digest(s)
+                if lab["digest"] != digest:
+                    continue
+            out.append((lab["value"], labeler.name, lab.get("note", "")))
+    return out
 
 
 # ------------------------------------------------------------------ selection
@@ -208,7 +345,7 @@ def _package_of(s: Stela) -> str | None:
 
 
 def evaluate(ins: Inscription, ws: Workspace, facts: Facts | None) -> Decision:
-    """Dynamic resolution when `facts` is given, static projection when it is None (SPEC §5.5)."""
+    """Dynamic resolution when `facts` is given, static projection when it is None (SPEC §7.2, §7.3)."""
     static = facts is None
     s, w = ins.stela, ins.when
     why: list[str] = []
@@ -222,10 +359,13 @@ def evaluate(ins: Inscription, ws: Workspace, facts: Facts | None) -> Decision:
         return excluded("evals are run, not loaded")
     if "." in ins.kind:
         return excluded(f"unknown extension kind {ins.kind}")
+    if ins.hidden and s.source in ("dependency", "overlay"):
+        return excluded(f"{ins.hidden}, which agents read and reviewers do not see")
 
     pkg = _package_of(s)
     if pkg:
-        why.append(f"{short_name(pkg)} {ws.deps[pkg].version} is installed")
+        why.append(f"{label(pkg, ws.deps[pkg])} is installed")
+    why += [f"labeled {value} by {by}" for value, by, _ in s.labels]
 
     if w.deps:
         matched, pending, misses = None, [], []
@@ -244,7 +384,7 @@ def evaluate(ins: Inscription, ws: Workspace, facts: Facts | None) -> Decision:
                 break
         if matched:
             sel, dep = matched
-            why.append(("imports " if sel.scope == "import" else "") + f"{short_name(sel.purl)} {dep.version}")
+            why.append(("imports " if sel.scope == "import" else "") + label(sel.purl, dep))
         elif pending:
             conditions.append("working on a file that imports " + " or ".join(pending))
         else:
@@ -303,9 +443,13 @@ def evaluate(ins: Inscription, ws: Workspace, facts: Facts | None) -> Decision:
 
 
 def resolve(ws: Workspace, facts: Facts | None = None) -> Resolution:
-    decisions = [evaluate(i, ws, facts) for s in ws.stelae for i in s.inscriptions]
-    for s, reason in ws.skipped:
-        decisions.extend(Decision(i, "excluded", reason) for i in s.inscriptions if i.kind != "eval")
+    decisions = [evaluate(i, ws, facts) for s in ws.stelas for i in s.inscriptions]
+    reported = {d.ins.ref for d in decisions}
+    for s, reason in ws.skipped:   # each ref once, even when several overlays for one package did not apply
+        for i in s.inscriptions:
+            if i.kind != "eval" and i.ref not in reported:
+                reported.add(i.ref)
+                decisions.append(Decision(i, "excluded", reason))
     errors: list[str] = []
     warnings = list(ws.warnings)
     by_ref = {d.ins.ref: d for d in decisions if d.ins.stela.rank}
@@ -326,7 +470,7 @@ def resolve(ws: Workspace, facts: Facts | None = None) -> Resolution:
     return Resolution(decisions, errors, warnings)
 
 
-# ------------------------------------------------------------------ lock (SPEC §7)
+# ------------------------------------------------------------------ lock (SPEC §8)
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -344,8 +488,8 @@ def stela_digest(s: Stela) -> str:
 
 
 def render_lock(ws: Workspace) -> str:
-    out = ["# Generated by stela. Do not edit.", "lock-version = 1"]
-    for s in sorted(ws.stelae, key=lambda s: (s.rank, s.id)):
+    out = ["# Generated by stela. Do not edit.", f"lock-version = {LOCK_VERSION}"]
+    for s in sorted(ws.stelas, key=lambda s: (s.rank, s.id)):
         out += ["", "[[stela]]", f"id = {json.dumps(s.id)}"]
         if s.version:
             out.append(f"version = {json.dumps(s.version)}")
@@ -356,4 +500,57 @@ def render_lock(ws: Workspace) -> str:
         out += [f"origin = {json.dumps(s.origin)}",
                 f"digest = {json.dumps(stela_digest(s))}",
                 "inscriptions = [" + ", ".join(json.dumps(i.id) for i in s.inscriptions) + "]"]
+    for lb in ws.labelers:
+        out += ["", "[[labeler]]", f"name = {json.dumps(lb.name)}"]
+        out += [f"{key} = {json.dumps(lb.git[key])}" for key in ("git", "rev", "commit") if lb.git.get(key)]
+        out += [f"origin = {json.dumps(lb.origin)}", f"digest = {json.dumps(lb.digest)}"]
     return "\n".join(out) + "\n"
+
+
+def lock_entries(text: str) -> dict[str, dict] | None:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+    return {e.get("id", "?"): e for e in data.get("stela", []) if isinstance(e, dict)}
+
+
+def lock_changes(old: str | None, new: str, deps: dict[str, Dep] | None = None) -> list[str]:
+    """How the committed stela.lock (`old`) differs from what resolution produces now (`new`), one line each."""
+    if old is None:
+        return ["there is no stela.lock yet"]
+    before, after = lock_entries(old), lock_entries(new)
+    if before is None:
+        return ["stela.lock cannot be parsed"]
+    named = lambda e: f"{e.get('id')}" + (f" {e['version']}" if e.get("version") else "")
+    out = []
+    for sid, e in before.items():
+        if sid in after:
+            continue
+        if e.get("source") in ("dependency", "overlay") and deps is not None and sid not in deps:
+            out.append(f"{named(e)}: in stela.lock, but the package is not installed")
+        else:
+            out.append(f"{named(e)}: in stela.lock, but not found now")
+    for sid, e in after.items():
+        if sid not in before:
+            out.append(f"{named(e)}: found now, but not in stela.lock")
+            continue
+        b = before[sid]
+        if b.get("version") != e.get("version"):
+            out.append(f"{sid}: {b.get('version') or 'no version'} in stela.lock, {e.get('version') or 'no version'} now")
+        elif b.get("commit") != e.get("commit"):
+            out.append(f"{sid}: commit {str(b.get('commit'))[:12]} in stela.lock, {str(e.get('commit'))[:12]} now")
+        elif b.get("digest") != e.get("digest"):
+            out.append(f"{sid}: " + ("its stela.toml or the files it lists changed" if e.get("source") == "workspace"
+                                     else "its content changed under the same version" if e.get("version")
+                                     else "its content changed"))
+    labelers = lambda text: {(e.get("name"), e.get("commit"), e.get("digest")) for e in
+                             (tomllib.loads(text).get("labeler") or [])}
+    try:
+        if labelers(old) != labelers(new):
+            out.append("the labelers or their labels changed")
+    except tomllib.TOMLDecodeError:
+        pass
+    if not out and old != new:
+        out.append("stela.lock differs in order or origin only")
+    return out

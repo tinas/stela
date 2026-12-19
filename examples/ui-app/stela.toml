@@ -7,11 +7,17 @@ description = "Acme campaign management UI"
 [[use]]
 path = "../acme-org-stela"          # in a real repo: git = "https://github.com/acme/org-stela", rev = "v3.1.0"
 
+[[use]]
+path = "../acme-qa-stela"           # the QA team's end-to-end test conventions
+
 [[overlay]]
 path = "../overlays"                # community overlays for packages without their own stela
 
-[checks]
-allow = ["semgrep"]                 # checks from dependencies and overlays may only run these tools
+[trust]
+packages = ["pkg:npm/@acme/*"]      # whose packages may give guidance; every other package is ignored
+
+[checks.allow]                      # the tools checks from packages and overlays may run, and how
+semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 
 [render]
 targets = ["agents-md", "claude", "copilot", "cursor"]

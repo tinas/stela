@@ -1,0 +1,11 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/hidden-text"
+[trust]
+packages = ["pkg:npm/pkg-h", "pkg:npm/pkg-v"]
+
+[[inscription]]
+id = "own"
+kind = "instructions"
+path = "g.md"
+load = "always"

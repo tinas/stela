@@ -12,8 +12,8 @@ path = "../acme-backend-stela"      # listed later, so it takes precedence over 
 [[overlay]]
 path = "../overlays"
 
-[checks]
-allow = ["semgrep"]
+[checks.allow]
+semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 
 [render]
 targets = ["agents-md", "claude", "copilot", "cursor"]

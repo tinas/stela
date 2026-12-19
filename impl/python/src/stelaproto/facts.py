@@ -1,4 +1,4 @@
-"""Fact extraction (SPEC §4, Appendix C). This is the only ecosystem-specific part of the resolver."""
+"""Fact extraction (SPEC §6, Appendices B and C). This is the only ecosystem-specific part of the resolver."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ import tomllib
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
-from .core import langs_for
+from .core import StelaError, langs_for, split_purl
 
 MAX_SCAN_BYTES = 512 * 1024
 
@@ -22,6 +23,7 @@ class Dep:
     origin: str
     ecosystem: str
     location: Path | None = None  # installed package directory or archive, when known
+    modules: list[str] = field(default_factory=list)  # import names, when they differ from the package name
 
 
 @dataclass
@@ -65,7 +67,8 @@ def _npm_node_modules(root: Path):
 
 
 def _npm_lock(root: Path):
-    text = _read(root / "package-lock.json")
+    """package-lock.json, when packages are not installed: installed packages say what is really there."""
+    text = None if (root / "node_modules").is_dir() else _read(root / "package-lock.json")
     if not text:
         return
     for key, meta in (json.loads(text).get("packages") or {}).items():
@@ -126,8 +129,80 @@ def _conan_lock(root: Path):
             yield Dep(f"pkg:conan/{name}", version, "conan.lock", "conan")
 
 
+def _pub_lock(root: Path):
+    """`pubspec.lock` (Dart and Flutter). Installed locations come from .dart_tool/package_config.json."""
+    text = _read(root / "pubspec.lock")
+    if not text:
+        return
+    where = _pub_locations(root)
+    name, version, inside = None, None, False
+    for line in text.splitlines() + ["end:"]:
+        if not line.startswith(" "):
+            if name and version:
+                yield Dep(f"pkg:pub/{name}", version, "pubspec.lock", "pub", where.get(name))
+            name, version, inside = None, None, line.strip() == "packages:"
+            continue
+        if not inside:
+            continue
+        m = re.match(r"^  ([a-z0-9_]+):\s*$", line)
+        if m:
+            if name and version:
+                yield Dep(f"pkg:pub/{name}", version, "pubspec.lock", "pub", where.get(name))
+            name, version = m.group(1), None
+        m = re.match(r"""^    version:\s*["']?([^"'\s]+)""", line)
+        if m and name:
+            version = m.group(1)
+
+
+def _pub_locations(root: Path) -> dict[str, Path]:
+    config = root / ".dart_tool" / "package_config.json"
+    try:
+        packages = json.loads(_read(config) or "{}").get("packages") or []
+    except json.JSONDecodeError:
+        return {}
+    out = {}
+    for p in packages:
+        uri = str(p.get("rootUri") or "")
+        if uri.startswith("file://"):
+            out[p.get("name")] = Path(unquote(urlparse(uri).path))
+        elif uri:
+            out[p.get("name")] = (config.parent / uri).resolve()
+    return out
+
+
 def _pep503(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _site_packages(root: Path) -> list[Path]:
+    """site-packages of the workspace's virtual environment: .venv/ or venv/, else $VIRTUAL_ENV."""
+    envs = [root / ".venv", root / "venv"]
+    envs = [e for e in envs if e.is_dir()] or ([Path(os.environ["VIRTUAL_ENV"])] if os.environ.get("VIRTUAL_ENV") else [])
+    for env in envs:
+        found = sorted(env.glob("lib/python3*/site-packages")) + sorted(env.glob("Lib/site-packages"))
+        if found:
+            return found
+    return []
+
+
+def _record(dist_info: Path) -> list[str]:
+    """Paths listed in a wheel's RECORD, relative to site-packages."""
+    return [line.split(",", 1)[0] for line in (_read(dist_info / "RECORD") or "").splitlines() if line]
+
+
+def _python_installed(root: Path):
+    for sp in _site_packages(root):
+        for dist in sorted(sp.glob("*.dist-info")):
+            head = (_read(dist / "METADATA") or "").split("\n\n", 1)[0]
+            fields = dict(re.findall(r"^(Name|Version):[ \t]*(.+?)[ \t]*$", head, re.M))
+            if not fields.get("Name") or not fields.get("Version"):
+                continue
+            tops = (_read(dist / "top_level.txt") or "").split()
+            tops = tops or sorted({p.split("/", 1)[0].removesuffix(".py") for p in _record(dist)
+                                   if not p.startswith(("..", "/")) and ".dist-info" not in p.split("/", 1)[0]
+                                   and not p.startswith("__pycache__") and (p.endswith(".py") or "/" in p)})
+            origin = dist.relative_to(root).as_posix() if dist.is_relative_to(root) else str(dist)
+            yield Dep(f"pkg:pypi/{_pep503(fields['Name'])}", fields["Version"], origin, "pypi", dist, tops)
 
 
 def _python_locks(root: Path):
@@ -145,19 +220,89 @@ def _python_locks(root: Path):
                 yield Dep(f"pkg:pypi/{_pep503(m.group(1))}", m.group(2), "requirements.txt", "pypi")
 
 
-EXTRACTORS = (_npm_node_modules, _npm_lock, _gradle_lock, _cargo_lock, _go_mod, _conan_lock, _python_locks)
+# ------------------------------------------------------------------ CycloneDX SBOM (any ecosystem)
+
+SBOM_DEFAULTS = ("bom.json", "sbom.json", "*.cdx.json", "target/bom.json",
+                 "build/reports/bom.json", "build/reports/cyclonedx/bom.json")
 
 
-def workspace_deps(root: Path) -> dict[str, Dep]:
-    """Map of purl -> Dep. Earlier extractors win (installed node_modules before package-lock.json)."""
+def _sbom(root: Path, patterns: list[str] | None = None):
+    """Components of CycloneDX JSON SBOMs, which build plugins generate with exact versions and purls."""
+    seen: set[Path] = set()
+    for pattern in patterns if patterns is not None else SBOM_DEFAULTS:
+        try:
+            paths = sorted(root.glob(pattern))
+        except (ValueError, NotImplementedError):
+            continue
+        for path in paths:
+            path = path.resolve()
+            if path in seen or not path.is_file() or not path.is_relative_to(root):
+                continue
+            seen.add(path)
+            try:
+                data = json.loads(_read(path) or "null")
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(data, dict) or data.get("bomFormat") != "CycloneDX":
+                continue
+            origin = path.relative_to(root).as_posix()
+            stack = list(data.get("components") or [])
+            while stack:
+                c = stack.pop(0)
+                if not isinstance(c, dict):
+                    continue
+                stack.extend(c.get("components") or [])
+                try:
+                    purl, version = split_purl(c.get("purl"))
+                except StelaError:
+                    continue
+                yield Dep(purl, version or str(c.get("version") or ""), origin, purl[4:].split("/", 1)[0])
+
+
+EXTRACTORS = (_npm_node_modules, _npm_lock, _gradle_lock, _cargo_lock, _go_mod, _conan_lock, _pub_lock,
+              _python_installed, _python_locks, _sbom)
+
+
+def workspace_deps(root: Path, sbom: list[str] | None = None) -> dict[str, Dep]:
+    """Map of purl -> Dep. Earlier sources win: installed packages, then lock files, then SBOMs."""
+    root = Path(root).resolve()
     deps: dict[str, Dep] = {}
     for extract in EXTRACTORS:
-        for dep in extract(root) or ():
-            deps.setdefault(dep.purl, dep)
+        for dep in (extract(root, sbom) if extract is _sbom else extract(root)) or ():
+            if dep.version:
+                deps.setdefault(dep.purl, dep)
     return deps
 
 
-# ------------------------------------------------------------------ dependency stelae (Appendix B)
+def _declares_npm_deps(root: Path) -> bool:
+    try:
+        data = json.loads(_read(root / "package.json") or "{}")
+    except json.JSONDecodeError:
+        return False
+    return isinstance(data, dict) and any(data.get(k) for k in ("dependencies", "devDependencies"))
+
+
+def dependency_warnings(root: Path, deps: dict[str, Dep]) -> list[str]:
+    """Build files that are present but yielded no dependency facts: guidance that needs them is left out."""
+    have = {d.ecosystem for d in deps.values()}
+    checks = [
+        ("package.json", "npm", _declares_npm_deps(root),
+         "there is no node_modules/ or package-lock.json (install dependencies first)"),
+        ("pom.xml", "maven", (root / "pom.xml").is_file(),
+         "there is no CycloneDX SBOM (target/bom.json) to read Maven dependencies from"),
+        ("build.gradle", "maven", any((root / n).is_file() for n in ("build.gradle", "build.gradle.kts")),
+         "there is no gradle.lockfile or CycloneDX SBOM to read Gradle dependencies from"),
+        ("Cargo.toml", "cargo", (root / "Cargo.toml").is_file(), "there is no Cargo.lock"),
+        ("pyproject.toml", "pypi", (root / "pyproject.toml").is_file(),
+         "there is no virtual environment (.venv/), uv.lock, poetry.lock or pinned requirements.txt"),
+        ("conanfile", "conan", any((root / n).is_file() for n in ("conanfile.txt", "conanfile.py")), "there is no conan.lock"),
+        ("pubspec.yaml", "pub", (root / "pubspec.yaml").is_file(), "there is no pubspec.lock (run `dart pub get`)"),
+    ]
+    return [f"{name} is here, but {why}. Guidance that depends on {eco} packages is left out."
+            for name, eco, present, why in checks if present and eco not in have]
+
+
+# ------------------------------------------------------------------ dependency stelas (Appendix B)
 
 def _maven_jar(group: str, artifact: str, version: str) -> Path | None:
     repos = [Path(p) for p in os.environ.get("STELA_MAVEN_REPO", "").split(os.pathsep) if p]
@@ -170,13 +315,51 @@ def _maven_jar(group: str, artifact: str, version: str) -> Path | None:
     return next(iter(sorted(cache.glob(f"*/{artifact}-{version}.jar"))), None) if cache.is_dir() else None
 
 
+def _cargo_dir(root: Path, name: str, version: str) -> Path | None:
+    """A crate's sources: `cargo vendor` output, else the registry cache in $CARGO_HOME (default ~/.cargo)."""
+    for d in (root / "vendor" / name, root / "vendor" / f"{name}-{version}"):
+        if (d / "Cargo.toml").is_file():
+            return d
+    home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    return next(iter(sorted((home / "registry" / "src").glob(f"*/{name}-{version}"))), None)
+
+
+def _go_dir(root: Path, module: str, version: str) -> Path | None:
+    """A module's sources: `go mod vendor` output, else the module cache ($GOMODCACHE, default ~/go/pkg/mod)."""
+    if (root / "vendor" / module).is_dir():
+        return root / "vendor" / module
+    cache = os.environ.get("GOMODCACHE") or Path(os.environ.get("GOPATH") or Path.home() / "go") / "pkg" / "mod"
+    escaped = re.sub(r"[A-Z]", lambda m: "!" + m.group(0).lower(), module)  # the cache's case encoding
+    d = Path(cache) / f"{escaped}@{version}"
+    return d if d.is_dir() else None
+
+
+def _pypi_dir(root: Path, dep: Dep) -> Path | None:
+    """The import package in which a wheel ships its stela: `<package>/stela.toml`, listed in RECORD."""
+    dist = dep.location if dep.location and dep.location.name.endswith(".dist-info") else None
+    if dist is None:
+        name = _pep503(dep.purl.split("/", 1)[1])
+        dist = next((d for sp in _site_packages(root) for d in sorted(sp.glob("*.dist-info"))
+                     if _pep503(d.name[:-len(".dist-info")].rsplit("-", 1)[0]) == name
+                     and d.name[:-len(".dist-info")].rsplit("-", 1)[-1] == dep.version), None)
+    if dist is None:
+        return None
+    hit = next((p for p in _record(dist) if re.fullmatch(r"[A-Za-z_][\w]*/stela\.toml", p)), None)
+    return (dist.parent / hit).parent if hit else None
+
+
 def dependency_stela_dir(root: Path, dep: Dep) -> Path | None:
     """Directory holding the stela a package ships, extracting it from an archive when needed."""
-    if dep.ecosystem in ("npm", "cargo", "golang", "conan"):
+    if dep.ecosystem == "pypi" and dep.version:
+        return _pypi_dir(root, dep)
+    if dep.ecosystem in ("cargo", "golang") and not dep.location and dep.version:
+        name = dep.purl.split("/", 1)[1]
+        dep.location = (_cargo_dir if dep.ecosystem == "cargo" else _go_dir)(root, name, dep.version)
+    if dep.ecosystem in ("npm", "cargo", "golang", "conan", "pub"):
         if dep.location and (dep.location / "stela.toml").is_file():
             return dep.location
         return None
-    if dep.ecosystem == "maven":
+    if dep.ecosystem == "maven" and dep.version:
         group, artifact = dep.purl[len("pkg:maven/"):].split("/", 1)
         jar = _maven_jar(group, artifact, dep.version)
         if not jar:
@@ -205,6 +388,7 @@ PY_RE = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", re.M)
 RUST_RE = re.compile(r"\b(?:use|extern\s+crate)\s+([A-Za-z_]\w*)")
 GO_RE = re.compile(r'"([^"\s]+)"')
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"]([A-Za-z0-9_.+\-]+)/', re.M)
+DART_RE = re.compile(r"""^\s*(?:import|export)\s+["']package:([a-z0-9_]+)/""", re.M)
 
 
 def _js_package(spec: str) -> str | None:
@@ -238,8 +422,9 @@ def target_imports(root: Path, rel: str, deps: dict[str, Dep]) -> set[str]:
             if best:
                 found.update(groups[best])
     if "python" in langs:
+        by_module = {m: purl for purl, d in deps.items() if d.ecosystem == "pypi" for m in d.modules}
         for mod in PY_RE.findall(text):
-            purl = f"pkg:pypi/{_pep503(mod)}"
+            purl = by_module.get(mod) or f"pkg:pypi/{_pep503(mod)}"
             if purl in deps:
                 found.add(purl)
     if "rust" in langs:
@@ -254,6 +439,10 @@ def target_imports(root: Path, rel: str, deps: dict[str, Dep]) -> set[str]:
                 mod = purl[len("pkg:golang/"):]
                 if imp == mod or imp.startswith(mod + "/"):
                     found.add(purl)
+    if "dart" in langs:
+        for name in DART_RE.findall(text):
+            if f"pkg:pub/{name}" in deps:
+                found.add(f"pkg:pub/{name}")
     if langs & {"c", "cpp"}:
         for name in INCLUDE_RE.findall(text):
             if f"pkg:conan/{name}" in deps:

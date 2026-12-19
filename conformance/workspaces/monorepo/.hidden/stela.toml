@@ -1,0 +1,8 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/hidden"
+[[inscription]]
+id = "hidden"
+kind = "instructions"
+path = "g.md"
+load = "always"

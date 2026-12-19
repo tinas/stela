@@ -1,0 +1,12 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/app"
+[[use]]
+path = "../org"
+
+[[inscription]]
+id = "mine"
+kind = "instructions"
+path = "g.md"
+load = "always"
+overrides = ["pkg:github/acme/org#policy"]

@@ -21,12 +21,12 @@ id = "pkg:github/acme/backend-stela"
 version = "2.3.0"
 source = "use"
 origin = "../acme-backend-stela"
-digest = "sha256:d47887983e854b74b50022aa088dbc99ab14d2efdc64b357a3dec5263b0f7942"
-inscriptions = ["service-layer", "migrations", "transactional-private", "integration-test"]
+digest = "sha256:afcca877bbd7b7010acfbb10bebe8e9b7f3ca6e748351c93bc0423e1f0a69d51"
+inscriptions = ["service-layer", "migrations", "append-only", "transactional-private", "integration-test"]
 
 [[stela]]
 id = "pkg:github/acme/campaign-service"
 source = "workspace"
 origin = "stela.toml"
-digest = "sha256:732026219382478723158d5dbfcdda1c2ff79e8361ad7acc1e03ed59bd2b1b39"
+digest = "sha256:1981c436101dc6b5432be542f8346a2b653e68819f77a016079b41daf1eafc8b"
 inscriptions = ["budget-domain"]

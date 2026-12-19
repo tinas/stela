@@ -1,0 +1,9 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/org"
+[[inscription]]
+id = "policy"
+kind = "instructions"
+path = "g.md"
+load = "always"
+locked = true

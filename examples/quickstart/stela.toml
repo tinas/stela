@@ -1,0 +1,21 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/your-org/hello-service"
+
+[render]
+targets = ["agents-md", "claude", "copilot", "cursor"]
+
+[[inscription]]
+id = "architecture"
+kind = "instructions"
+path = "docs/agents/architecture.md"
+summary = "How this service is put together"
+load = "always"                       # every agent, every file
+
+[[inscription]]
+id = "api-errors"
+kind = "instructions"
+path = "docs/agents/api-errors.md"
+summary = "API errors use application/problem+json"
+load = "always"
+when.paths = ["src/api/**"]           # only while editing the HTTP API

@@ -1,4 +1,4 @@
-"""Running checks (SPEC §9) and evals (SPEC §10)."""
+"""Running checks (SPEC §5.1, §10.1) and evals (SPEC §5.2, §10.5)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .core import Inscription, StelaError
+from .core import Inscription, StelaError, glob_match, links_outside
 from .facts import target_facts
 from .render import eval_context
 from .resolve import Workspace, resolve
@@ -53,6 +53,40 @@ def _sarif_findings(text: str) -> tuple[list[str], int]:
     return findings, errors
 
 
+def changed_files(root: Path, ref: str = "HEAD") -> list[str]:
+    """Files under `root` that differ from `ref` (from its merge base with HEAD), committed or not, plus new
+    untracked files. Deleted files are left out. Absolute paths."""
+    def git(*args: str) -> str:
+        r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        if r.returncode:
+            raise StelaError(f"git {' '.join(args)}: {r.stderr.strip() or 'failed'}")
+        return r.stdout
+
+    base = ref if ref == "HEAD" else git("merge-base", ref, "HEAD").strip()
+    names = git("diff", "--name-only", "--relative", "--diff-filter=ACMR", base).splitlines()
+    names += git("ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted({str(root / n) for n in names if n and (root / n).is_file()})
+
+
+def find_tool(tool: str, workspace: Path, outside: bool) -> str | None:
+    """Look a check's tool up in the absolute directories of PATH, never in the current directory (SPEC §10.1).
+    With `outside`, for checks from packages and overlays, skip directories inside the workspace too, such as
+    node_modules/.bin, where an installed package could put a program of the same name."""
+    names = [tool] + ([tool + ext for ext in os.environ.get("PATHEXT", ".EXE;.BAT;.CMD").lower().split(";")]
+                      if os.name == "nt" else [])
+    top = workspace.resolve()
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        if not d or not os.path.isabs(d) or (outside and Path(d).resolve().is_relative_to(top)):
+            continue
+        for name in names:
+            exe = os.path.join(d, name)
+            if os.path.isfile(exe) and os.access(exe, os.X_OK):
+                if outside and Path(exe).resolve().is_relative_to(top):
+                    continue  # a link from outside to a program inside the workspace
+                return exe
+    return None
+
+
 def run_checks(ws: Workspace, files: list[str]) -> list[CheckResult]:
     groups: dict[str, tuple[Inscription, list[str]]] = {}
     for f in files:
@@ -62,16 +96,20 @@ def run_checks(ws: Workspace, files: list[str]) -> list[CheckResult]:
                 groups.setdefault(d.ins.ref, (d.ins, []))[1].append(facts.path)
     results = []
     for ins, targets in groups.values():
-        src = ins.stela.source
-        if src in ("dependency", "overlay") and ins.tool not in ws.checks_allow:
-            results.append(CheckResult(ins, targets, "skipped", f"`{ins.tool}` is not in [checks] allow"))
-            continue
-        exe = shutil.which(ins.tool)
+        template = ins.args
+        theirs = ins.stela.source in ("dependency", "overlay")
+        if theirs:  # a package gives the configuration, never the command
+            if ins.tool not in ws.checks_allow:
+                results.append(CheckResult(ins, targets, "skipped", f"`{ins.tool}` is not in [checks.allow]"))
+                continue
+            template = ws.checks_allow[ins.tool]
+        exe = find_tool(ins.tool, ws.root, outside=theirs)
         if not exe:
-            results.append(CheckResult(ins, targets, "skipped", f"`{ins.tool}` is not installed"))
+            where = " outside the workspace" if theirs else ""
+            results.append(CheckResult(ins, targets, "skipped", f"`{ins.tool}` is not installed{where}"))
             continue
         args: list[str] = []
-        for a in ins.args:
+        for a in template:
             if a == "{files}":
                 args += targets
             else:
@@ -98,43 +136,72 @@ class EvalResult:
     workdir: Path | None = None
 
 
-def _assert(workdir: Path, a: dict) -> tuple[bool, str]:
-    path = workdir / a["path"]
-    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
-    if "exists" in a and bool(a["exists"]) != (text is not None):
-        return False, f"{a['path']} should {'exist' if a['exists'] else 'not exist'}"
-    if text is None and any(k in a for k in ("contains", "not_contains", "regex", "not_regex")):
-        return False, f"{a['path']} was not created"
-    checks = []
+def _checks(a: dict, text: str) -> list[tuple[bool, str, str, bool]]:
+    """(ok, says-when-ok, says-when-not, positive) for each content key of an assertion."""
+    out = []
     if "contains" in a:
-        checks.append((a["contains"] in text, f"contains {a['contains']!r}", f"does not contain {a['contains']!r}"))
-    if "not_contains" in a:
-        checks.append((a["not_contains"] not in text, f"does not contain {a['not_contains']!r}",
-                       f"contains {a['not_contains']!r}"))
+        out.append((a["contains"] in text, f"contains {a['contains']!r}", f"does not contain {a['contains']!r}", True))
     if "regex" in a:
-        checks.append((bool(re.search(a["regex"], text)), f"matches /{a['regex']}/", f"does not match /{a['regex']}/"))
+        out.append((bool(re.search(a["regex"], text)), f"matches /{a['regex']}/", f"does not match /{a['regex']}/",
+                    True))
+    if "not_contains" in a:
+        out.append((a["not_contains"] not in text, f"does not contain {a['not_contains']!r}",
+                    f"contains {a['not_contains']!r}", False))
     if "not_regex" in a:
-        checks.append((not re.search(a["not_regex"], text), f"does not match /{a['not_regex']}/",
-                       f"matches /{a['not_regex']}/"))
-    for ok, _, bad in checks:
-        if not ok:
-            return False, f"{a['path']} {bad}"
-    return True, f"{a['path']} " + (", ".join(good for _, good, _ in checks) or "exists")
+        out.append((not re.search(a["not_regex"], text), f"does not match /{a['not_regex']}/",
+                    f"matches /{a['not_regex']}/", False))
+    return out
+
+
+def _assert(workdir: Path, a: dict) -> tuple[bool, str]:
+    """One [[assert]] (SPEC §5.2). A `path` with glob characters asserts over every file it matches: some file
+    must satisfy `contains` and `regex`, and every file must satisfy `not_contains` and `not_regex`."""
+    pattern = a["path"]
+    is_glob = any(ch in pattern for ch in "*?{")
+    if is_glob:
+        files = sorted(rel for rel in (p.relative_to(workdir).as_posix() for p in workdir.rglob("*") if p.is_file())
+                       if glob_match(pattern, rel))
+    else:
+        files = [pattern] if (workdir / pattern).is_file() else []
+    if "exists" in a and bool(a["exists"]) != bool(files):
+        return False, f"{pattern} should {'exist' if a['exists'] else 'not exist'}"
+    if not any(k in a for k in ("contains", "regex", "not_contains", "not_regex")):
+        return True, f"{pattern} {'exists' if files else 'does not exist'}"
+    if not files:
+        return False, f"no file matches {pattern}" if is_glob else f"{pattern} was not created"
+    results = {f: _checks(a, (workdir / f).read_text(encoding="utf-8", errors="replace")) for f in files}
+    for f, checks in results.items():  # negative keys must hold for every file
+        bad = next((bad for ok, _, bad, positive in checks if not positive and not ok), None)
+        if bad:
+            return False, f"{f} {bad}"
+    winner = next((f for f, checks in results.items() if all(ok for ok, _, _, pos in checks if pos)), None)
+    if winner is None:
+        if len(files) == 1:
+            return False, f"{files[0]} " + next(bad for ok, _, bad, pos in results[files[0]] if pos and not ok)
+        wanted = " and ".join(good for _, good, _, pos in results[files[0]] if pos)
+        return False, f"no file matching {pattern} satisfies: {wanted}"
+    has_positive = any(k in a for k in ("contains", "regex"))
+    where = winner if has_positive or not is_glob else f"every file matching {pattern}"
+    return True, f"{where} " + ", ".join(good for _, good, _, _ in results[winner])
 
 
 def run_evals(ws: Workspace, agent: str, only: str | None = None, keep: bool = False) -> list[EvalResult]:
+    """Run the workspace's own evals; another stela's only when `only` names it, because an eval's prompt goes to
+    an agent that acts with the developer's permissions (SPEC §10.5)."""
     results = []
-    for s in ws.stelae:
+    for s in ws.stelas:
         for ins in s.inscriptions:
             if ins.kind != "eval" or (only and only not in (ins.ref, s.id)):
+                continue
+            if s.source != "workspace" and not only:
                 continue
             spec = tomllib.loads(ins.abspath.read_text(encoding="utf-8"))
             ev = spec.get("eval", {})
             workdir = Path(tempfile.mkdtemp(prefix="stela-eval-"))
             if ev.get("fixture"):
                 fixture = (ins.abspath.parent / ev["fixture"]).resolve()
-                if not fixture.is_relative_to(s.root.resolve()):
-                    raise StelaError(f"{ins.ref}: fixture escapes the stela directory")
+                if not fixture.is_relative_to(s.root.resolve()) or links_outside(s.root, fixture):
+                    raise StelaError(f"{ins.ref}: the fixture reaches outside the stela directory")
                 shutil.copytree(fixture, workdir, dirs_exist_ok=True)
             (workdir / "AGENTS.md").write_text(eval_context(s, ins.covers), encoding="utf-8")
             prompt = ev.get("prompt", "").strip()
@@ -154,3 +221,4 @@ def run_evals(ws: Workspace, agent: str, only: str | None = None, keep: bool = F
                 shutil.rmtree(workdir, ignore_errors=True)
             results.append(EvalResult(ins, ok, lines, workdir if keep else None))
     return results
+

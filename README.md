@@ -4,17 +4,19 @@
 
 # Stela
 
-**Dependency-managed guidance for coding agents.** Spec draft 0.1.
+**Guidance for coding agents, managed like dependencies.** For any language and any agent. Spec draft 0.1.
 
-Libraries, teams and repositories each know things a coding agent needs: how an API is meant to be used, what a team's conventions are, how a codebase is put together. Today that knowledge is copied by hand into `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.github/instructions`. The copies drift away from the code, differ between agents, and stop at the edge of the JavaScript ecosystem.
+Every coding agent asks for its own file: `.claude/`, `.cursor/rules`, `.github/instructions`, `AGENTS.md`. Each is written by hand, one repository at a time. But most of what an agent needs to know is not about the repository. It is your organization's rules, your teams' conventions, and how to use the libraries you install. So the same text is copied into fifty repositories and four formats, drifts away from the code, and nobody can tell which copy is current.
 
-Stela lets each owner publish guidance **next to its code**, in a small manifest called a *stela*. A resolver then picks the right guidance for the file and task at hand, based on the versions you actually have installed. It locks that choice like any other dependency and writes it into the files your agents already read. It works the same way for npm, Maven, Cargo, Go, Conan, PyPI, and for code with no package manager at all.
+Stela makes the offer agents make to a repository, *write it here and it will be read*, to everyone who owns that knowledge. A library writes its guidance once, in its package; a team, in its own repository. Every repository that depends on them gets it at the version it uses, selected for the file an agent is about to edit, in the files its agents already read. Nothing in Stela depends on one language, package manager or agent vendor, and it never runs anything it delivers.
 
-> A stela is a stone slab carved with laws and set up in public, as Hammurabi's code was. Guidance in Stela is the same: public, fixed to a version, placed where it applies.
+**[Quickstart](docs/quickstart.md)** (five minutes) · [Why it is built this way](docs/philosophy.md) · [Security](docs/security.md) · [Specification](SPEC.md) · [All documentation](docs/README.md)
 
-## In 30 seconds
+## A scenario
 
-A library ships a stela inside its package:
+Acme builds a Vue app on its own component library, `@acme/ui-kit`, and also runs Spring services with SQL migrations and a C++ engine. Its UI, backend and QA teams each keep agent notes their own way. The whole company is in [examples/](examples/), and every output below is real.
+
+**1. The library ships its guidance with its code.** `@acme/ui-kit` 2.0 renamed `AcSelect`'s `options` prop to `items`, and models trained on 1.x keep writing `:options`. The library's authors write the rule next to the code, in a *stela*: a `stela.toml` that lists Markdown files and says when each one applies. It is published inside the npm package.
 
 ```toml
 # node_modules/@acme/ui-kit/stela.toml
@@ -22,46 +24,37 @@ A library ships a stela inside its package:
 spec = "0.1"
 id = "pkg:npm/@acme/ui-kit"
 
-[[inscription]]
+[[inscription]]                         # one unit of guidance
 id = "index"
-kind = "instructions"                   # plain Markdown
-path = "agents/index.md"
+kind = "instructions"
+path = "agents/index.md"                # "Pass choices to AcSelect with :items. The options prop was removed in 2.0."
 load = "always"
 when.langs = ["vue"]
-
-[[inscription]]
-id = "select-items"
-kind = "check"                          # runs an existing linter, reports SARIF
-path = "agents/checks/select-items.yml"
-tool = "semgrep"
-args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
-
-[[inscription]]
-id = "select-filter"
-kind = "eval"                           # proves agents get it right with this guidance
-path = "agents/evals/select-filter.toml"
-covers = ["index"]
 ```
 
-An application says where its other guidance comes from:
+**2. The app says whose guidance it takes.** Packages are trusted explicitly, so a package that turns malicious cannot put text in front of your agents; the organization's and teams' stelas are pinned like any other dependency:
 
 ```toml
-# stela.toml
+# ui-app/stela.toml
 [stela]
 spec = "0.1"
 id = "pkg:github/acme/ui-app"
 
-[[use]]                                 # organization and team stelae
+[trust]
+packages = ["pkg:npm/@acme/*"]          # the packages whose guidance this app reads
+
+[[use]]
 git = "https://github.com/acme/org-stela"
 rev = "v3.1.0"
 
-[[overlay]]                             # community stelae for packages that ship none yet
-git = "https://github.com/tinas/stela-overlays"
-rev = "v0.1.0"
+[[use]]
+git = "https://github.com/acme/qa-stela"
+rev = "v1.2.0"
 ```
 
-Ask what applies to a file, and why:
+**3. Ask what applies to a file:**
 
+<!-- doctest: cwd=examples/ui-app -->
 ```console
 $ stela resolve src/modules/campaigns/campaign-filters.vue --task feature
 target   src/modules/campaigns/campaign-filters.vue  [ts, vue]  task: feature
@@ -76,145 +69,182 @@ active (7), general → specific
   ● pkg:github/acme/ui-app#module-architecture  workspace  always     path matches src/modules/**
   ● pkg:github/acme/ui-app#query-conventions    workspace  on-demand  imports @tanstack/vue-query 5.62.0
 
-excluded (4)
+excluded (6)
   ○ pkg:npm/@tanstack/vue-query#migrate-v4-v5   only for task upgrade
   ○ pkg:npm/ag-grid-enterprise#single-entry     target does not import ag-grid-enterprise
   ○ pkg:npm/@acme/ui-kit#select-filter          evals are run, not loaded
   ○ pkg:github/acme/org-stela#review            only for task review
+  ○ pkg:github/acme/qa-stela#e2e                path does not match e2e/**
+  ○ pkg:github/acme/qa-stela#no-fixed-waits     path does not match e2e/**
 ```
 
-Write it where agents read it, and lock it:
+The ui-kit guide applies because 2.0.0 is installed and the file is Vue. A community guide for TanStack Query applies because the file imports it. AG Grid is installed but not imported here, so its guide stays out, and the QA team's conventions wait for files under `e2e/`.
 
+**4. Write it where agents read it, and lock it:**
+
+<!-- doctest: skip: shortened, with comments -->
 ```console
 $ stela sync
-wrote AGENTS.md                         # a generated block; your own text is kept
-wrote CLAUDE.md                         # imports AGENTS.md for Claude Code
-wrote .claude/rules/stela-…md           # path-scoped rules for Claude Code
-wrote .github/instructions/stela-….md   # … for GitHub Copilot
-wrote .cursor/rules/stela-….mdc         # … for Cursor
+wrote AGENTS.md                         # read by Codex, Copilot, Cursor and others; your own text is kept
+wrote CLAUDE.md                         # imports AGENTS.md, so Claude Code reads it too
+wrote .claude/rules/stela-….md          # path-scoped: loaded only for matching files
+wrote .github/instructions/stela-….md   # the same, for GitHub Copilot
+wrote .cursor/rules/stela-….mdc         # the same, for Cursor
+wrote .agents/skills/…/                 # skills, where agents discover them
 wrote stela.lock
 ```
 
-When `@acme/ui-kit` 2.0 is released, the dependency update pull request also shows that the guidance changed:
+`stela.lock` records the version and a content digest of every stela, and pins the git ones to a commit. When `@acme/ui-kit` 3.0 is released, the dependency update's pull request also shows that the guidance changed, and `stela diff` (or the GitHub Action, as a comment) says how.
 
-```diff
- [[stela]]
- id = "pkg:npm/@acme/ui-kit"
--version = "1.9.0"
--digest = "sha256:5d1e…"
-+version = "2.0.0"
-+digest = "sha256:4b24…"
+**5. Guidance is tested, not trusted.** A rule that must always hold becomes a *check*: a linter you already run, configured by the stela, run by a hook after every agent edit. A package supplies only the check's configuration; the app decides how the tool runs. A stela can also carry *evals*: a task, a starting fixture and assertions, run with a real agent in the owner's CI. The ui-kit eval asks for a status filter. An app runs another stela's eval only when it names it:
+
+<!-- doctest: cwd=examples/ui-app -->
+```console
+$ stela eval --only pkg:npm/@acme/ui-kit --agent "python3 $PWD/../agents/naive-agent.py"
+PASS  pkg:npm/@acme/ui-kit#select-filter  (covers index)
+      ✓ src/Filters.vue contains 'AcSelect'
+      ✓ src/Filters.vue matches /:items=/
+      ✓ src/Filters.vue does not match /:options=/
 ```
 
-The library's own CI runs its evals with a real agent. If the guidance goes stale, the eval fails before the release does:
+If the guide still said `:options`, the eval would fail before the release does:
 
 ```console
-$ stela eval --agent "claude -p --permission-mode acceptEdits {prompt}"
 FAIL  pkg:npm/@acme/ui-kit#select-filter  (covers index)
       ✓ src/Filters.vue contains 'AcSelect'
       ✗ src/Filters.vue does not match /:items=/
+      ✗ src/Filters.vue matches /:options=/
 ```
 
-## How it works
+The example agent is a stand-in that needs no API key. In CI, pass your real agent's command, for example `--agent "claude -p --permission-mode acceptEdits {prompt}"`.
 
-| | |
+## The same, in any language
+
+Nothing above is specific to JavaScript. Selection runs on facts every language has: the file's path and language, the dependencies the build uses, and the task. Here is the backend team's rule for a SQL migration in a Spring service. SQL has no imports and no package manager; the rule applies because of the file's path, and because Flyway is in the service's build:
+
+<!-- doctest: cwd=examples/campaign-service -->
+```console
+$ stela resolve src/main/resources/db/migration/V42__add_budget_daily_cap.sql
+target   src/main/resources/db/migration/V42__add_budget_daily_cap.sql  [sql]  task: -
+imports  none
+
+active (4), general → specific
+  ● pkg:github/acme/org-stela#principles                     use        always     applies everywhere
+  ● pkg:github/acme/org-stela#no-secrets                     use        check      applies everywhere
+  ● pkg:github/acme/backend-stela#migrations                 use        always     org.flywaydb/flyway-core 10.20.1; path matches **/db/migration/**
+  ● pkg:github/acme/campaign-service#budget-domain           workspace  always     applies everywhere
+
+excluded (6)
+  ○ pkg:maven/org.springframework.boot/spring-boot#patterns  target language is not java or kotlin
+  ○ pkg:github/acme/org-stela#review                         only for task review
+  ○ pkg:github/acme/backend-stela#service-layer              target language is not java or kotlin
+  ○ pkg:github/acme/backend-stela#append-only                evals are run, not loaded
+  ○ pkg:github/acme/backend-stela#transactional-private      target language is not java
+  ○ pkg:github/acme/backend-stela#integration-test           target language is not java or kotlin
+```
+
+A library ships its stela in its package, in every ecosystem Stela reads, and each application gets the guidance for the version it has installed:
+
+| Ecosystem | Where a library's stela ships | Where Stela reads the installed version |
+|---|---|---|
+| npm | at the package root | `node_modules/`, `package-lock.json` |
+| Maven, Gradle | in the jar, under `META-INF/stela/` | `gradle.lockfile`, or a CycloneDX SBOM from the build |
+| PyPI | in an import package, such as `acme_billing/stela.toml` | `.venv/`, `uv.lock`, `poetry.lock`, a pinned `requirements.txt` |
+| Go | at the module root | `go.mod` |
+| Cargo | at the crate root | `Cargo.lock` |
+| Dart, Flutter | at the package root | `pubspec.lock` |
+| Conan | (planned; use an overlay) | `conan.lock` |
+
+A library that already ships Agent Skills or docs in its package lists them in a `stela.toml`, without moving them. For open-source packages that ship nothing yet, a community *overlay* speaks for them, the way DefinitelyTyped does for TypeScript types. [docs/ecosystems.md](docs/ecosystems.md) covers each ecosystem.
+
+
+## For library authors
+
+Your users' agents keep writing the API you removed two versions ago, and you cannot edit their `AGENTS.md`. Put a `stela.toml` next to your guidance and publish it with your package: at the package root for npm, Go, Cargo and Dart, under `META-INF/stela/` in a jar, inside your import package for PyPI. It needs two tables, `[stela]` and `[[inscription]]` ([SPEC.md, Part I](SPEC.md#part-i-writing-a-stela)). Every app that trusts your package then gets the guidance for the version it installed, selected for the files it applies to, in every agent it uses. Your stela can never run code on its machines: it supplies text and configuration, nothing else. [docs/library-authors.md](docs/library-authors.md) takes you through it.
+
+## The model
+
+| Word | Meaning |
 |---|---|
-| **Stela** | A `stela.toml` plus the files it points to. It wraps formats you already have: Markdown, [Agent Skills](https://agentskills.io), and linter configurations. |
-| **Inscriptions** | Units of guidance: `instructions`, `skill`, `check` and `eval`. Extension kinds are namespaced. |
-| **Sources** | A stela is reached in one of four ways: from the **workspace**, through **use** (organization and team stelae over git), as a **dependency** (shipped inside a package), or as an **overlay** (a community stela for a package that ships none). They are listed here from most to least specific. |
-| **Facts** | Selection runs on facts, not on any one package manager: installed deps as [purls](https://github.com/package-url/purl-spec), the file path, its language, its imports, and the task. This is why Java, SQL, C++ and TypeScript work alike. |
-| **Lock** | `stela.lock` pins every git source to a commit and records a content digest for every stela. Changes in guidance show up in code review, and CI fails when the lock is stale. |
-| **Render** | Guidance is written into `AGENTS.md`, Claude Code rules, Copilot instructions and Cursor rules. No vendor has to adopt anything. |
-| **Checks** | Deterministic rules run through tools you already use, with SARIF output. A dependency can never make Stela execute code. |
-| **Evals** | Evals prove that guidance leads agents to correct code, and catch it when it stops doing so. |
+| **stela** | A folder with a `stela.toml` and the files it lists. An organization, a team, a library or a repository owns one. |
+| **inscription** | One unit of guidance in a stela: `instructions` (Markdown), a `skill` ([Agent Skills](https://agentskills.io)), a `check` (a linter configuration) or an `eval`. |
+| **source** | How a stela is reached: from the **workspace** itself, by **use** (organization and team stelas, over git), as a **dependency** (inside an installed package), or as an **overlay** (community guidance for a package that ships none). When guidance conflicts, the more specific source wins: overlay, then dependency, then use, then workspace. |
+| **facts** | What selection runs on: the installed dependencies as [purls](https://github.com/package-url/purl-spec), the file's path, language and imports, and the task. Reading facts is the only ecosystem-specific part. |
 
-## How agents use it
+If you have used a package manager, you already know how it fits together:
 
-An agent does not have to run anything to get guidance. Stela works in three layers:
+| Stela | You already know it as | Committed? |
+|---|---|---|
+| `stela.toml` | `package.json`, `pom.xml`, `Cargo.toml`, `go.mod`: what you want | Yes |
+| `stela.lock` | `package-lock.json`, `gradle.lockfile`, `Cargo.lock`, `go.sum`: exactly what you got | Yes |
+| `.stela/` | `node_modules/`, `~/.m2`, Go's module cache: a local copy, rebuilt from the lock | No |
+| `AGENTS.md`, `CLAUDE.md`, rule files | generated code | Yes: the generated blocks are marked |
+| `stela sync` | `npm install`, `cargo build`, `go mod tidy`: resolves, and updates the lock when needed | |
+| `stela install` | `npm ci`, `cargo fetch --locked`, `go mod download`: follows the lock and changes nothing committed | |
+| `stela update` | `npm update`, `cargo update`, `go get -u`: moves git sources to what their `rev` names now | |
+
+## How agents get it
+
+An agent does not have to run anything:
 
 | Layer | Who does it | What happens |
 |---|---|---|
-| **Read** | Nobody: `stela sync` already wrote the files | Each agent loads the files it always loads: `AGENTS.md`, `CLAUDE.md` (which `stela sync` makes import `AGENTS.md`), and the path-scoped rules in `.claude/rules`, `.github/instructions` and `.cursor/rules`, which load only for matching files. |
-| **Ask** | The agent, when it needs to | Conditional guidance shows up as “When …, read …” pointers, and the agent opens the file. It can also run `stela resolve <file> --task <task>` to see exactly what applies. |
-| **Enforce** | Hooks and CI, not the agent’s goodwill | `stela check` runs the checks. As a Claude Code hook, a failure exits with status 2 and the findings go back to the agent. In CI, `stela sync --frozen` fails when guidance changed without a sync. |
+| **Read** | Nobody: `stela sync` already wrote the files | Each agent loads what it always loads: `AGENTS.md`, `CLAUDE.md`, and the path-scoped rules in `.claude/rules`, `.github/instructions` and `.cursor/rules`, which load only for matching files. |
+| **Ask** | The agent, when it needs to | Conditional guidance appears as "When …, read …" pointers, and skills are in the folders where agents discover them. An agent can also run `stela resolve <file> --task <task>`. |
+| **Enforce** | Hooks and CI, not the agent's goodwill | `stela check` runs the checks; as a Claude Code hook, a failure goes back to the agent. In CI, `stela sync --frozen` fails when guidance changed without a sync. |
 
-### Like a package manager
+Always-on guidance is inlined in the committed files, so a plain clone already gives it to every agent.
 
-Stela works like the package managers you already use:
+## Where Stela runs
 
-| Stela | npm / pnpm | Committed? |
-|---|---|---|
-| `stela.toml` | `package.json` | Yes: what you want |
-| `stela.lock` | `pnpm-lock.yaml` | Yes: exactly what you got (git commits and content digests) |
-| `.stela/` | `node_modules/` | No: rebuilt by `stela sync` |
-| `AGENTS.md`, `CLAUDE.md`, rule files | generated code | Yes: the generated parts are marked |
-
-So a plain clone already gives every agent the always-on guidance, because it is inlined in the committed files. Guidance that is only linked lives in `.stela/` and arrives with `stela sync`, the way packages arrive with `pnpm install`. Run it by hand, or let it run on its own:
-
-| Where | How |
+| When | What runs |
 |---|---|
-| npm, pnpm, yarn | `"postinstall": "stela sync \|\| echo 'stela is not installed: skipping'"` |
-| Claude Code | a `SessionStart` hook, below |
-| Cloud agents | add `stela sync` to the environment's setup step |
-| CI, every stack | `stela sync --frozen`, then `git diff --exit-code` |
+| Dependencies change | `stela sync`: from an npm `postinstall` script, the dependency-update job, or by hand |
+| An agent session starts | `stela install`: from a session hook or a cloud agent's setup step. It never changes committed files, so a fresh clone cannot lose guidance. |
+| A pull request is opened | the GitHub Action, or `stela sync --frozen` and `git diff --exit-code`, in any CI |
+| An agent edits a file | `stela check --hook`, whose failures go back to the agent |
 
-In CI, `--frozen` fails when `stela.lock` is stale, and `git diff` fails when the committed agent files are:
+Hooks are always the workspace owner's: a dependency can never install one. [docs/getting-started.md](docs/getting-started.md) sets all of this up.
 
-```yaml
-- run: pipx install "git+https://github.com/tinas/stela#subdirectory=impl/python"
-- run: stela sync --frozen
-- run: git diff --exit-code
-```
+## Secure by default
 
-The lock pins every git source to a commit. If someone moves the `v1.0.0` tag of your org stela, nothing changes until you run `stela update`, and then the change shows up in `stela.lock` for review.
+Guidance is text that reaches an agent acting with your permissions, so Stela starts with the defaults that package managers had to add later:
 
-Claude Code hooks (`.claude/settings.json`) that sync at session start and check every edit. They do nothing on machines without Stela:
+- **Nothing is trusted by default.** A package's guidance is read only if `[trust] packages` lists it, and `stela sync` names the ones it left out.
+- **Nothing runs.** A resolver never executes what a stela ships. A package's check runs only a tool you allow, with your arguments, never a program from inside your workspace. A dependency can never install a hook.
+- **Nothing changes unseen.** `stela.lock` pins every commit and digest, a moved tag changes nothing, and every change to guidance shows up in the pull request.
+- **Nothing hides.** Guidance from a package with invisible Unicode, which a model reads and a reviewer does not see, is not delivered.
+- **You decide whom to believe**, down to signed git sources and labelers you follow, and your own rules always win.
 
-```json
-{
-  "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command",
-      "command": "if command -v stela >/dev/null; then stela sync --quiet; fi" }] }],
-    "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write", "hooks": [{ "type": "command",
-      "command": "if command -v stela >/dev/null; then stela check --hook; fi" }] }]
-  }
-}
-```
-
-Teams that prefer no install step at all can set `[render] vendor = true` and commit `.stela/`, as Go's `vendor/` does. The hooks are always yours: Stela never installs a hook from a dependency. [docs/getting-started.md](docs/getting-started.md) walks through a real setup step by step.
+[docs/security.md](docs/security.md) goes through each threat, and what you can add.
 
 ## Try it
 
-The repository contains a worked example: a fictional company with an organization stela, a backend team stela, community overlays, and three applications (Vue, Spring with SQL migrations, and C++). [examples/README.md](examples/README.md) walks through it.
-
-To install the resolver (it is not on PyPI yet):
+The resolver needs Python 3.11 or newer and git, and nothing else. It is not on PyPI yet:
 
 ```bash
-pipx install "git+https://github.com/tinas/stela#subdirectory=impl/python"
+pipx install "git+https://github.com/tinas/stela@v0.1.0#subdirectory=impl/python"
 ```
 
 Or run it from a checkout, without installing:
 
 ```bash
 git clone https://github.com/tinas/stela && cd stela
-bin/stela resolve src/main/java/com/acme/budget/BudgetService.java --task test --root examples/campaign-service
-bin/stela sync --root examples/ui-app
-bin/stela eval --root examples/ui-app --agent "python3 $PWD/examples/agents/naive-agent.py"
-python3 -m unittest discover -s impl/python/tests
+bin/stela resolve src/modules/campaigns/campaign-filters.vue --task feature --root examples/ui-app
+bin/stela resolve src/main/resources/db/migration/V42__add_budget_daily_cap.sql --root examples/campaign-service
+bin/stela resolve src/aggregate.cpp --root examples/report-engine
+bin/stela eval --root examples/ui-app/node_modules/@acme/ui-kit --agent "python3 $PWD/examples/agents/naive-agent.py"
 ```
 
-The reference resolver needs Python 3.11 or newer and nothing else.
+[examples/README.md](examples/README.md) walks through the whole company.
 
 ## Documents
 
-- [PHILOSOPHY.md](PHILOSOPHY.md): the six ideas Stela is built on
-- [SPEC.md](SPEC.md): the protocol, draft 0.1
-- [DECISIONS.md](DECISIONS.md): every design decision and why it was made
-- [ROADMAP.md](ROADMAP.md): what comes next
-- [docs/getting-started.md](docs/getting-started.md): set up Stela in a real repository, step by step
-- [ADOPTING.md](ADOPTING.md): how an organization adopts Stela, step by step
-- [conformance/](conformance/): language-neutral test cases every resolver must pass
-- [schema/](schema/): JSON Schemas for `stela.toml` and `stela.lock`
+Start at [docs/](docs/README.md), which says what to read for what you want to do.
+
+- **Guides:** [quickstart](docs/quickstart.md), [getting started](docs/getting-started.md), [library authors](docs/library-authors.md), [writing guidance](docs/writing-guidance.md), [adopting it in an organization](docs/adopting.md), [ecosystems](docs/ecosystems.md)
+- **Reference:** [SPEC.md](SPEC.md), the protocol; [commands](docs/cli.md); [schema/](schema/); [conformance/](conformance/); [impl/](impl/), the resolvers
+- **Background:** [philosophy](docs/philosophy.md), [security](docs/security.md), [questions](docs/faq.md), [decisions](docs/decisions.md), [roadmap](docs/roadmap.md), [CHANGELOG.md](CHANGELOG.md)
 
 ## What Stela is not
 

@@ -1,0 +1,9 @@
+[stela]
+spec = "0.1"
+describes = "pkg:npm/pkg-a"
+versions = ">=1|<2"
+[[inscription]]
+id = "community"
+kind = "instructions"
+path = "g.md"
+load = "always"

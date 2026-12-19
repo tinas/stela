@@ -1,0 +1,14 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/monorepo-web"
+[[inscription]]
+id = "web"
+kind = "instructions"
+path = "g.md"
+load = "always"
+[[inscription]]
+id = "api"
+kind = "instructions"
+path = "g.md"
+load = "always"
+when.paths = ["src/api/**"]

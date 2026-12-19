@@ -1,0 +1,14 @@
+[stela]
+spec = "0.1"
+id = "pkg:github/acme/trust"
+[trust]
+packages = ["pkg:npm/pkg-c", "pkg:npm/pkg-a"]
+
+[[overlay]]
+path = "overlays"
+
+[[inscription]]
+id = "own"
+kind = "instructions"
+path = "g.md"
+load = "always"
