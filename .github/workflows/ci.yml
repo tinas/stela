@@ -44,6 +44,7 @@ jobs:
           if bin/stela check --root $app src/broken.vue; then echo "expected a failure"; exit 1; fi
           printf 'test("t", async ({ page }) => { await page.waitForTimeout(500) })\n' > $app/e2e/broken.spec.ts
           if bin/stela check --root $app e2e/broken.spec.ts; then echo "expected a failure"; exit 1; fi
+          rm $app/src/broken.vue $app/e2e/broken.spec.ts
       - name: The action works on an example workspace
         uses: ./
         with:
@@ -52,4 +53,4 @@ jobs:
         run: |
           for ws in examples/services/campaign-service examples/services/billing-service examples/dashboards/campaign-dashboard examples/dashboards/billing-dashboard examples/report-engine; do bin/stela sync --frozen --quiet --root "$ws"; done
           git status --porcelain -- examples
-          test -z "$(git status --porcelain -- examples)"   # .stela/ is committed too: no change, no new file
+          test -z "$(git status --porcelain -- examples)"   # no generated file changed or new
