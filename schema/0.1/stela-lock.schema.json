@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/tinas/stela/main/schema/0.1/stela-lock.schema.json",
+  "title": "stela.lock",
+  "description": "Stela lock file, lock-version 1.",
+  "type": "object",
+  "required": [
+    "lock-version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "lock-version": {
+      "const": 1
+    },
+    "stela": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "digest",
+          "inscriptions"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^pkg:"
+          },
+          "version": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "overlay",
+              "dependency",
+              "use",
+              "workspace"
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "inscriptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "git": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$"
+          }
+        }
+      }
+    },
+    "labeler": {
+      "type": "array",
+      "description": "Locked labelers (SPEC §11.2).",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "digest"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "git": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

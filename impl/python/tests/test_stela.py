@@ -22,8 +22,8 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "impl" / "python" / "src"))
 
 from stelaproto import cli  # noqa: E402
-from stelaproto.core import (StelaError, compare_versions, glob_match, langs_for, load_stela,  # noqa: E402
-                             normalize_purl, vers_contains)
+from stelaproto.core import (SPEC_VERSIONS, StelaError, compare_versions, glob_match, langs_for,  # noqa: E402
+                             load_stela, normalize_purl, vers_contains)
 from stelaproto.facts import target_facts, workspace_deps  # noqa: E402
 from stelaproto.render import BEGIN, END, sync  # noqa: E402
 from stelaproto.resolve import load_workspace, render_lock, resolve  # noqa: E402
@@ -126,6 +126,40 @@ class Conformance(unittest.TestCase):
                 write(root, {"stela.toml": case["manifest"], **{f: "x" for f in case.get("files", [])}})
                 with self.assertRaises(StelaError):
                     load_stela(root / "stela.toml", case["source"])
+
+
+# ------------------------------------------------------------------ JSON schemas, one URL per spec (D37)
+
+SCHEMA_URL = "https://raw.githubusercontent.com/tinas/stela/main/"
+
+
+class Schemas(unittest.TestCase):
+    def test_each_spec_has_its_own_schemas_where_their_id_says(self):
+        for path in sorted((REPO / "schema").rglob("*.json")):
+            rel = path.relative_to(REPO).as_posix()
+            with self.subTest(schema=rel):
+                self.assertEqual(json.loads(path.read_text())["$id"], SCHEMA_URL + rel)
+        for spec in sorted(SPEC_VERSIONS | {"0.1"}):
+            schema = json.loads((REPO / "schema" / spec / "stela.schema.json").read_text())
+            self.assertEqual(schema["properties"]["stela"]["properties"]["spec"]["const"], spec)
+        for name in ("stela.schema.json", "stela-lock.schema.json"):   # the unversioned URL stays spec 0.1's
+            frozen, v01 = (json.loads((REPO / folder / name).read_text()) for folder in ("schema", "schema/0.1"))
+            self.assertEqual({**frozen, "$id": None}, {**v01, "$id": None}, name)
+
+    def test_every_manifest_points_to_the_schema_of_its_spec(self):
+        files = [*REPO.glob("*.md"), *(p for d in ("docs", "examples") for p in (REPO / d).rglob("*.*"))]
+        pointed = 0
+        for path in (p for p in files if p.suffix in (".md", ".toml")):
+            for url in re.findall(r"^#:schema (\S+)$", path.read_text(encoding="utf-8"), re.M):
+                pointed += 1
+                with self.subTest(file=path.relative_to(REPO).as_posix()):
+                    spec = re.fullmatch(re.escape(SCHEMA_URL) + r"schema/([0-9.]+)/stela\.schema\.json", url)
+                    self.assertTrue(spec, url)
+                    if path.name == "stela.toml":
+                        self.assertEqual(spec[1], tomllib.loads(path.read_text())["stela"]["spec"])
+                    else:   # documentation shows manifests this resolver reads
+                        self.assertIn(spec[1], SPEC_VERSIONS)
+        self.assertGreater(pointed, 0)
 
 
 # ------------------------------------------------------------------ manifests and precedence

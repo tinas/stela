@@ -2,13 +2,20 @@
 
 Every stela has one `stela.toml`: a library in its package, an organization or team in its own repository, and every repository that uses Stela at its root. This page describes each table and key: what it is for, how to write it, and what happens when you leave it out. [SPEC.md](../SPEC.md) is the normative text (§3 and §4, and §10 for security). If this page and the specification disagree, the specification wins, and an issue is welcome.
 
-Editors with TOML support (Even Better TOML, Taplo, Tombi) complete and check `stela.toml`, and show these descriptions on hover, when its first line points to the schema:
+Editors with TOML support (Even Better TOML, Taplo, Tombi) complete and check `stela.toml`, and show these descriptions on hover, when its first line points to the schema for its `spec`:
 
 ```toml
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 ```
 
-Without that line, an editor cannot tell which schema a `stela.toml` follows, and shows nothing. In VS Code, Even Better TOML (version 0.21) shows the description of a key inside `[[inscription]]`, `[[use]]` and the other `[[…]]` tables when you hover its value, not its name; elsewhere, hovering the name works.
+Each spec version has its own schema at a URL that never changes, so a manifest is checked against the version it is written for, not the latest one:
+
+| `spec` | `#:schema` URL |
+|---|---|
+| `"0.2"` | `https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json` |
+| `"0.1"` | `https://raw.githubusercontent.com/tinas/stela/main/schema/0.1/stela.schema.json`, or `…/schema/stela.schema.json`, the URL 0.1.0 documented |
+
+When you change `spec`, change this line with it. Without the line, an editor cannot tell which schema a `stela.toml` follows, and shows nothing. In VS Code, Even Better TOML (version 0.21) shows the description of a key inside `[[inscription]]`, `[[use]]` and the other `[[…]]` tables when you hover its value, not its name; elsewhere, hovering the name works.
 
 `stela validate <dir>` loads a manifest the way a resolver will, and reports the first problem.
 

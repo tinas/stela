@@ -28,7 +28,7 @@ To keep everything in one place, the repositories here name the shared stelas by
 This is all of [billing-service](services/billing-service/)'s `stela.toml`. Every other service has the same file, with its own `id`; a Maven build also says where it writes its SBOM, as this one does:
 
 ```toml
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 # A Spring Boot service. Every service's stela.toml is this file: only the id, and any notes of its own, differ.
 # Sources are read in order and the later one wins a conflict: what others wrote first, Acme's own last.
 [stela]

@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 # A Vue dashboard. Every dashboard's stela.toml is this file: only the id, and any notes of its own, differ.
 # Sources are read in order and the later one wins a conflict: what others wrote first, Acme's own last.
 [stela]

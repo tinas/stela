@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/tinas/stela/main/schema/stela-lock.schema.json",
   "title": "stela.lock",
-  "description": "Stela lock file, lock-version 2: one [[source]] per stela read, in the order guidance applies.",
+  "description": "Stela lock file, lock-version 1.",
   "type": "object",
   "required": [
     "lock-version"
@@ -10,14 +10,15 @@
   "additionalProperties": false,
   "properties": {
     "lock-version": {
-      "const": 2
+      "const": 1
     },
-    "source": {
+    "stela": {
       "type": "array",
       "items": {
         "type": "object",
         "required": [
           "id",
+          "source",
           "digest",
           "inscriptions"
         ],
@@ -25,33 +26,74 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^pkg:",
-            "description": "The stela's id."
-          },
-          "from": {
-            "type": "string",
-            "description": "The [[use]] from that brought it; absent for the workspace's own stela."
+            "pattern": "^pkg:"
           },
           "version": {
-            "type": "string",
-            "description": "For a package's stela: the installed version."
+            "type": "string"
           },
-          "commit": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{7,64}$",
-            "description": "For a repository: the commit its tag resolved to."
+          "source": {
+            "enum": [
+              "overlay",
+              "dependency",
+              "use",
+              "workspace"
+            ]
+          },
+          "origin": {
+            "type": "string"
           },
           "digest": {
             "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$",
-            "description": "SHA-256 of the manifest and every file its inscriptions list (SPEC §8)."
+            "pattern": "^sha256:[0-9a-f]{64}$"
           },
           "inscriptions": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "description": "The ids of its inscriptions."
+            }
+          },
+          "git": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$"
+          }
+        }
+      }
+    },
+    "labeler": {
+      "type": "array",
+      "description": "Locked labelers (SPEC §11.2).",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "digest"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "git": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
           }
         }
       }

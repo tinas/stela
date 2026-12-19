@@ -36,7 +36,7 @@ Return errors as `application/problem+json` with `type`, `title` and `status`. N
 `stela.toml`, at the root, says what the notes are and when each applies. Its first line lets your editor check the file and explain each key on hover:
 
 ```toml
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 [stela]
 spec = "0.2"
 id = "pkg:github/your-org/hello-service"

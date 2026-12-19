@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela-lock.schema.json",
+  "title": "stela.lock",
+  "description": "Stela lock file, lock-version 2: one [[source]] per stela read, in the order guidance applies.",
+  "type": "object",
+  "required": [
+    "lock-version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "lock-version": {
+      "const": 2
+    },
+    "source": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "inscriptions"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^pkg:",
+            "description": "The stela's id."
+          },
+          "from": {
+            "type": "string",
+            "description": "The [[use]] from that brought it; absent for the workspace's own stela."
+          },
+          "version": {
+            "type": "string",
+            "description": "For a package's stela: the installed version."
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$",
+            "description": "For a repository: the commit its tag resolved to."
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "SHA-256 of the manifest and every file its inscriptions list (SPEC §8)."
+          },
+          "inscriptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its inscriptions."
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/tinas/stela/main/schema/0.1/stela.schema.json",
+  "title": "stela.toml",
+  "description": "Stela manifest, spec 0.1. TOML editors such as Taplo and Tombi can validate stela.toml against this schema. Every key is explained in https://github.com/tinas/stela/blob/db6d97e7b0ca7d86a7e04ecf327e278a8b655936/docs/stela-toml.md",
+  "type": "object",
+  "required": [
+    "stela"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "stela": {
+      "type": "object",
+      "required": [
+        "spec"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "spec": {
+          "const": "0.1",
+          "description": "The specification version the manifest is written for: \"0.1\"."
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
+          "description": "The stela's name, a purl without version. A library uses its package's purl (pkg:npm/@acme/ui-kit); a repository or an org/team stela its repository (pkg:github/acme/org-stela). Overlays leave it out."
+        },
+        "version": {
+          "type": "string",
+          "description": "The stela's own version, for org and team stelas reached with [[use]]: keep it equal to the git tag. Libraries leave it out; the installed package version is used."
+        },
+        "description": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+          "description": "One line for people reading the manifest. Not delivered to agents."
+        },
+        "describes": {
+          "type": "string",
+          "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
+          "description": "Overlays only: the purl, without version, of the package the overlay speaks for."
+        },
+        "versions": {
+          "type": "string",
+          "pattern": "^(\\*|((=|!=|<|<=|>|>=)?[^|<>=!]+)(\\|(=|!=|<|<=|>|>=)?[^|<>=!]+)*)$",
+          "description": "Overlays only: the versions of `describes` this overlay applies to, such as \">=5|<6\". Default \"*\"."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "describes"
+          ]
+        }
+      ],
+      "description": "Who the stela is: its id and the spec version. Required in every stela.toml."
+    },
+    "use": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/location"
+      },
+      "description": "Workspace only. Organization and team stelas this repository reads, each by git + rev or by path. Later entries take precedence: list the organization first."
+    },
+    "overlay": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/location"
+      },
+      "description": "Workspace only. Collections of overlays: community stelas for packages that ship none. Same keys as [[use]]."
+    },
+    "trust": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only (SPEC §4, §10).",
+      "properties": {
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^pkg:",
+            "description": "Installed packages whose stelas are read: purls, or prefixes ending in *. Default: none."
+          },
+          "description": "Installed packages whose stelas are read: purls, or prefixes ending in *. Default: none."
+        },
+        "signers": {
+          "type": "string",
+          "description": "An SSH allowed-signers file; every git source must be signed by a key in it."
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only (SPEC §4, §10.1).",
+      "properties": {
+        "allow": {
+          "type": "object",
+          "description": "Tools that checks from packages and overlays may run, mapped to the arguments they run with. {path} and {files} are expanded.",
+          "propertyNames": {
+            "pattern": "^[^/\\\\]+$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "The arguments the tool runs with. {path} is the check's configuration file, {files} the files being checked, one argument each."
+            },
+            "description": "The arguments the tool runs with. {path} is the check's configuration file, {files} the files being checked, one argument each."
+          }
+        }
+      }
+    },
+    "labeler": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/location"
+      },
+      "description": "Workspace stela only: labelers to trust (SPEC §11.2)."
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only (SPEC §11.2).",
+      "properties": {
+        "block": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Label values that exclude a stela. Default [\"suspicious\"]."
+          },
+          "description": "Label values that exclude a stela. Default [\"suspicious\"]."
+        }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Workspace stela only: where to read dependency facts from (SPEC §6.1).",
+      "properties": {
+        "sbom": {
+          "type": "array",
+          "description": "CycloneDX JSON SBOMs, relative to the workspace root; globs allowed. Default: bom.json, sbom.json, *.cdx.json, target/bom.json, build/reports/bom.json, build/reports/cyclonedx/bom.json.",
+          "items": {
+            "type": "string",
+            "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$)).+$",
+            "description": "CycloneDX JSON SBOMs, relative to the workspace root; globs allowed. Default: bom.json, sbom.json, *.cdx.json, target/bom.json, build/reports/bom.json, build/reports/cyclonedx/bom.json."
+          }
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "agents-md",
+              "claude",
+              "copilot",
+              "cursor"
+            ],
+            "description": "Which agents' files to write: agents-md (AGENTS.md, .agents/skills), claude (.claude/rules, .claude/skills, CLAUDE.md import), copilot (.github/instructions), cursor (.cursor/rules). Default [\"agents-md\"]."
+          },
+          "description": "Which agents' files to write: agents-md (AGENTS.md, .agents/skills), claude (.claude/rules, .claude/skills, CLAUDE.md import), copilot (.github/instructions), cursor (.cursor/rules). Default [\"agents-md\"]."
+        },
+        "vendor": {
+          "type": "boolean",
+          "description": "true commits .stela/ like Go's vendor/, so no install step is needed. Default false."
+        },
+        "budget": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tokens of global always content before stela sync warns. Default 4000."
+        },
+        "demote": {
+          "type": "boolean",
+          "description": "Over budget, list the least specific always content as pointers instead of inlining it. Default false."
+        }
+      },
+      "description": "Settings of the resolver that delivers guidance (SPEC §9); resolvers define the keys. Those of the reference resolver are listed."
+    },
+    "inscription": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/inscription"
+      },
+      "description": "One unit of guidance each: a Markdown file, a skill, a check or an eval, and when it applies."
+    }
+  },
+  "$defs": {
+    "purl": {
+      "type": "string",
+      "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
+      "description": "A purl without version, qualifiers or subpath."
+    },
+    "vers": {
+      "type": "string",
+      "pattern": "^(\\*|((=|!=|<|<=|>|>=)?[^|<>=!]+)(\\|(=|!=|<|<=|>|>=)?[^|<>=!]+)*)$",
+      "description": "A version constraint: comparators (=, !=, <, <=, >, >=) and versions separated by |, such as \">=5|<6\", or \"*\" for every version."
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "A directory relative to the workspace root, instead of git."
+        },
+        "git": {
+          "type": "string",
+          "pattern": "^[^-]",
+          "description": "The repository URL, over https, ssh or file."
+        },
+        "rev": {
+          "type": "string",
+          "pattern": "^[^-]",
+          "description": "A tag or a commit to check out. stela.lock pins the commit it resolves to."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "path"
+          ],
+          "not": {
+            "required": [
+              "git"
+            ]
+          }
+        },
+        {
+          "required": [
+            "git",
+            "rev"
+          ],
+          "not": {
+            "required": [
+              "path"
+            ]
+          }
+        }
+      ],
+      "description": "An organization or team stela ([[use]]), an overlay collection ([[overlay]]) or a labeler ([[labeler]]): git with rev, or a local path. Later [[use]] entries take precedence."
+    },
+    "dep": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/purl"
+        },
+        {
+          "type": "object",
+          "required": [
+            "purl"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "purl": {
+              "type": "string",
+              "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
+              "description": "The dependency's purl, without version."
+            },
+            "versions": {
+              "type": "string",
+              "pattern": "^(\\*|((=|!=|<|<=|>|>=)?[^|<>=!]+)(\\|(=|!=|<|<=|>|>=)?[^|<>=!]+)*)$",
+              "description": "The installed versions that match, such as \">=2\". Default \"*\"."
+            },
+            "scope": {
+              "enum": [
+                "workspace",
+                "import"
+              ],
+              "description": "\"workspace\" (default): the workspace has it. \"import\": the file imports it."
+            }
+          }
+        }
+      ],
+      "description": "A purl without version (the workspace has the dependency), or { purl, versions?, scope? }."
+    },
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Globs the file's path must match, relative to the workspace root: \"**/db/migration/**\". A glob without / matches at any depth."
+          },
+          "description": "Globs the file's path must match, relative to the workspace root: \"**/db/migration/**\". A glob without / matches at any depth."
+        },
+        "langs": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "c",
+              "cpp",
+              "csharp",
+              "css",
+              "dart",
+              "go",
+              "html",
+              "java",
+              "js",
+              "kotlin",
+              "markdown",
+              "php",
+              "python",
+              "ruby",
+              "rust",
+              "scala",
+              "sql",
+              "svelte",
+              "swift",
+              "ts",
+              "vue",
+              "yaml"
+            ],
+            "description": "Language ids from SPEC Appendix A."
+          },
+          "description": "Language ids from SPEC Appendix A."
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "The agent's task: feature, fix, refactor, test, review, upgrade, docs, or an extension task with a dot. Delivered as a conditional pointer."
+          },
+          "description": "The agent's task: feature, fix, refactor, test, review, upgrade, docs, or an extension task with a dot. Delivered as a conditional pointer."
+        },
+        "deps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dep"
+          },
+          "description": "Dependencies the workspace has, or the file imports: \"pkg:maven/org.flywaydb/flyway-core\", or { purl, versions = \">=2\", scope = \"import\" }."
+        },
+        "imported": {
+          "type": "boolean",
+          "description": "Libraries and overlays only: true limits the guidance to files that import the package."
+        }
+      },
+      "description": "When the inscription applies. Every key present must match; within a key, any value may. Empty or absent: always."
+    },
+    "inscription": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "Its name in this stela: lower-case letters, digits and hyphens. The global ref is <stela id>#<id>."
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "instructions",
+                "skill",
+                "check",
+                "eval"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "\\."
+            }
+          ],
+          "description": "instructions (Markdown), skill (an Agent Skills directory), check (a linter configuration) or eval (an eval file); an extension kind contains a dot."
+        },
+        "path": {
+          "type": "string",
+          "description": "The content, relative to the directory of stela.toml. Must exist and stay inside the stela."
+        },
+        "summary": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+          "description": "One line an agent can decide from whether to read the rest. Shown wherever the inscription is listed instead of inlined. No line breaks."
+        },
+        "load": {
+          "enum": [
+            "always",
+            "on-demand"
+          ],
+          "description": "Instructions only. \"always\" puts the text in the agent's context (for matching files when when.paths/langs is set); \"on-demand\" (default) puts a pointer."
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The content's size in tokens, for [render] budget. Default: about four characters per token."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "true: no other inscription may override this one. Honored in workspace and used stelas only."
+        },
+        "overrides": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^pkg:.+#[a-z0-9][a-z0-9-]*$",
+            "description": "Refs (<stela id>#<id>) of less specific inscriptions this one replaces while it applies."
+          },
+          "description": "Refs (<stela id>#<id>) of less specific inscriptions this one replaces while it applies."
+        },
+        "when": {
+          "$ref": "#/$defs/when",
+          "description": "When it applies: paths, langs, tasks, deps, imported."
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[^/\\\\]+$",
+          "description": "Checks: the executable to run, a bare name looked up on PATH, such as semgrep."
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Checks: its arguments. {path} is the check's configuration file, {files} the files being checked. Ignored in packages and overlays, where [checks.allow] gives them."
+          },
+          "description": "Checks: its arguments. {path} is the check's configuration file, {files} the files being checked. Ignored in packages and overlays, where [checks.allow] gives them."
+        },
+        "covers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Evals: the ids of inscriptions in this stela that the eval tests. Required for evals."
+          },
+          "description": "Evals: the ids of inscriptions in this stela that the eval tests. Required for evals."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "check"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "tool"
+            ]
+          },
+          "description": "One unit of guidance. Required: id, kind (instructions, skill, check, eval) and path. Optional: summary, load and when, which decide how and where it reaches agents; tokens, overrides, locked; tool and args for checks; covers for evals."
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "eval"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "covers"
+            ]
+          },
+          "description": "One unit of guidance. Required: id, kind (instructions, skill, check, eval) and path. Optional: summary, load and when, which decide how and where it reaches agents; tokens, overrides, locked; tool and args for checks; covers for evals."
+        }
+      ],
+      "description": "One unit of guidance. Required: id, kind (instructions, skill, check, eval) and path. Optional: summary, load and when, which decide how and where it reaches agents; tokens, overrides, locked; tool and args for checks; covers for evals."
+    }
+  }
+}

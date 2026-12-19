@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **One schema URL per spec version** ([D37](docs/decisions.md)). The JSON schemas are now in `schema/<spec>/`, at URLs that never change, so an editor checks each `stela.toml` against the spec it declares, not the latest one. A 0.2 manifest's first line is `#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json`; 0.2.0-alpha.1 documented `…/schema/stela.schema.json`, which is spec 0.1's again, so 0.1 manifests that point there are right as they are.
+
 ## 0.2.0-alpha.1
 
 A pre-release of specification draft 0.2: the manifest format may still change before 0.2.0. It is not on PyPI yet; install it from the tag:

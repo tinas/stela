@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 # A Spring Boot service. Every service's stela.toml is this file: only the id, any notes of its own, and a Maven build's SBOM differ.
 # Sources are read in order and the later one wins a conflict: what others wrote first, Acme's own last.
 [stela]

@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 # Guides for open-source packages that ship no stela of their own yet: an ordinary stela. Each inscription says which
 # package, and which versions of it, it is about. Repositories read it with one [[use]] entry.
 [stela]

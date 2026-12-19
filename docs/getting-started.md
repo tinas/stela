@@ -77,7 +77,7 @@ There is no version key: the version is the git tag that repositories ask for.
 Every key is explained in the [`stela.toml` reference](stela-toml.md). Editors with TOML support (Even Better TOML, Taplo, Tombi) validate and complete `stela.toml`, and describe its keys on hover, when its first line points to the schema:
 
 ```toml
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 ```
 
 Check the manifest as a stela that other repositories use, then commit, tag and push:

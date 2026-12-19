@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/0.2/stela.schema.json
 # Acme's organization-wide stela. Every Acme repository lists it under [[use]].
 [stela]
 spec = "0.2"

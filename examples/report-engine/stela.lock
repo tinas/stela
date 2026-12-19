@@ -4,16 +4,16 @@ lock-version = 2
 [[source]]
 id = "pkg:github/acme/community-guides"
 from = "../shared/community-guides"
-digest = "sha256:a5af12e36ffa18314320ca3fc35b16615a7db9f56395a2f737eed9dde8d3afed"
+digest = "sha256:30c18b4dddd2471cf97ab782871e010e18cf79fa8b90501a74c0f3f5ad1a61b4"
 inscriptions = ["tanstack-query-keys", "tanstack-migrate-v4-v5", "ag-grid-single-entry", "spring-boot-patterns", "arrow-memory"]
 
 [[source]]
 id = "pkg:github/acme/org-stela"
 from = "../shared/org-stela"
-digest = "sha256:9684a725f7a21c58c098c4d98fdbf445ff11a6177c2a8c71afd488d866d7bb4f"
+digest = "sha256:b94a21e5d0536de7c074d7c3a1eb6abc5636fd05e37bd53782c797efccada430"
 inscriptions = ["principles", "no-secrets", "review"]
 
 [[source]]
 id = "pkg:github/acme/report-engine"
-digest = "sha256:ebc94553e11747c597117bbdfd3723ab781a0de61f75984b252f0f557ae0377e"
+digest = "sha256:c665e4f9e0bf2f53da83d5d713ed2c9afd4ef7c118574b3c0d00f94d48d05519"
 inscriptions = []
