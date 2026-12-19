@@ -4,17 +4,27 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stelaproto"
-version = "0.1.0"
+version = "0.2.0a1"
 description = "Reference resolver for the Stela protocol: dependency-managed guidance for coding agents."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = []
 keywords = ["agents", "ai", "coding-agents", "agents-md", "purl", "lockfile"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development",
+]
 
 [project.urls]
 Homepage = "https://github.com/tinas/stela"
+Documentation = "https://github.com/tinas/stela/blob/main/docs/README.md"
 Specification = "https://github.com/tinas/stela/blob/main/SPEC.md"
+Changelog = "https://github.com/tinas/stela/blob/main/CHANGELOG.md"
 
 [project.scripts]
 stela = "stelaproto.cli:main"

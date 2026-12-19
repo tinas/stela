@@ -13,7 +13,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .core import Inscription, StelaError, glob_match, links_outside
+from .core import Inscription, StelaError, glob_match, links_outside, unknown_keys
 from .facts import target_facts
 from .render import eval_context
 from .resolve import Workspace, resolve
@@ -70,7 +70,7 @@ def changed_files(root: Path, ref: str = "HEAD") -> list[str]:
 
 def find_tool(tool: str, workspace: Path, outside: bool) -> str | None:
     """Look a check's tool up in the absolute directories of PATH, never in the current directory (SPEC §10.1).
-    With `outside`, for checks from packages and overlays, skip directories inside the workspace too, such as
+    With `outside`, for checks from any stela but the workspace's, skip directories inside the workspace too, such as
     node_modules/.bin, where an installed package could put a program of the same name."""
     names = [tool] + ([tool + ext for ext in os.environ.get("PATHEXT", ".EXE;.BAT;.CMD").lower().split(";")]
                       if os.name == "nt" else [])
@@ -97,12 +97,14 @@ def run_checks(ws: Workspace, files: list[str]) -> list[CheckResult]:
     results = []
     for ins, targets in groups.values():
         template = ins.args
-        theirs = ins.stela.source in ("dependency", "overlay")
-        if theirs:  # a package gives the configuration, never the command
-            if ins.tool not in ws.checks_allow:
-                results.append(CheckResult(ins, targets, "skipped", f"`{ins.tool}` is not in [checks.allow]"))
+        theirs = ins.stela.source != "workspace"
+        if theirs:  # only the workspace's stela.toml runs a command: another stela gives the configuration, and
+            # the [[use]] entry that brought it gives the command (SPEC §10.1)
+            if ins.tool not in ins.stela.allow:
+                results.append(CheckResult(ins, targets, "skipped",
+                                           f"`{ins.tool}` is not in the checks of its [[use]] entry"))
                 continue
-            template = ws.checks_allow[ins.tool]
+            template = ins.stela.allow[ins.tool]
         exe = find_tool(ins.tool, ws.root, outside=theirs)
         if not exe:
             where = " outside the workspace" if theirs else ""
@@ -144,18 +146,18 @@ def _checks(a: dict, text: str) -> list[tuple[bool, str, str, bool]]:
     if "regex" in a:
         out.append((bool(re.search(a["regex"], text)), f"matches /{a['regex']}/", f"does not match /{a['regex']}/",
                     True))
-    if "not_contains" in a:
-        out.append((a["not_contains"] not in text, f"does not contain {a['not_contains']!r}",
-                    f"contains {a['not_contains']!r}", False))
-    if "not_regex" in a:
-        out.append((not re.search(a["not_regex"], text), f"does not match /{a['not_regex']}/",
-                    f"matches /{a['not_regex']}/", False))
+    if "not-contains" in a:
+        out.append((a["not-contains"] not in text, f"does not contain {a['not-contains']!r}",
+                    f"contains {a['not-contains']!r}", False))
+    if "not-regex" in a:
+        out.append((not re.search(a["not-regex"], text), f"does not match /{a['not-regex']}/",
+                    f"matches /{a['not-regex']}/", False))
     return out
 
 
 def _assert(workdir: Path, a: dict) -> tuple[bool, str]:
     """One [[assert]] (SPEC §5.2). A `path` with glob characters asserts over every file it matches: some file
-    must satisfy `contains` and `regex`, and every file must satisfy `not_contains` and `not_regex`."""
+    must satisfy `contains` and `regex`, and every file must satisfy `not-contains` and `not-regex`."""
     pattern = a["path"]
     is_glob = any(ch in pattern for ch in "*?{")
     if is_glob:
@@ -165,7 +167,7 @@ def _assert(workdir: Path, a: dict) -> tuple[bool, str]:
         files = [pattern] if (workdir / pattern).is_file() else []
     if "exists" in a and bool(a["exists"]) != bool(files):
         return False, f"{pattern} should {'exist' if a['exists'] else 'not exist'}"
-    if not any(k in a for k in ("contains", "regex", "not_contains", "not_regex")):
+    if not any(k in a for k in ("contains", "regex", "not-contains", "not-regex")):
         return True, f"{pattern} {'exists' if files else 'does not exist'}"
     if not files:
         return False, f"no file matches {pattern}" if is_glob else f"{pattern} was not created"
@@ -185,6 +187,29 @@ def _assert(workdir: Path, a: dict) -> tuple[bool, str]:
     return True, f"{where} " + ", ".join(good for _, good, _, _ in results[winner])
 
 
+EVAL_KEYS = {"task", "fixture", "prompt"}
+ASSERT_KEYS = {"path", "exists", "contains", "not-contains", "regex", "not-regex"}
+ASSERT_MOVED = {"not_contains": "write not-contains", "not_regex": "write not-regex"}
+
+
+def read_eval(ins: Inscription) -> dict:
+    """An eval file (SPEC §5.2), with its keys checked: a misspelled assertion would otherwise pass, quietly."""
+    where = f"{ins.ref} ({ins.path})"
+    try:
+        spec = tomllib.loads(ins.abspath.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise StelaError(f"{where}: {e}") from e
+    unknown = unknown_keys(spec, {"eval", "assert"}) or unknown_keys(spec.get("eval", {}), EVAL_KEYS)
+    if unknown:
+        raise StelaError(f"{where}: unknown keys: {unknown}")
+    for n, a in enumerate(spec.get("assert", [])):
+        unknown = unknown_keys(a, ASSERT_KEYS, ASSERT_MOVED)
+        if unknown or "path" not in a:
+            raise StelaError(f"{where}: [[assert]] #{n + 1} " + (f"has unknown keys: {unknown}" if unknown
+                                                                 else "needs path"))
+    return spec
+
+
 def run_evals(ws: Workspace, agent: str, only: str | None = None, keep: bool = False) -> list[EvalResult]:
     """Run the workspace's own evals; another stela's only when `only` names it, because an eval's prompt goes to
     an agent that acts with the developer's permissions (SPEC §10.5)."""
@@ -195,7 +220,7 @@ def run_evals(ws: Workspace, agent: str, only: str | None = None, keep: bool = F
                 continue
             if s.source != "workspace" and not only:
                 continue
-            spec = tomllib.loads(ins.abspath.read_text(encoding="utf-8"))
+            spec = read_eval(ins)
             ev = spec.get("eval", {})
             workdir = Path(tempfile.mkdtemp(prefix="stela-eval-"))
             if ev.get("fixture"):

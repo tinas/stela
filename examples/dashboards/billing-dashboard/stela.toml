@@ -1,0 +1,21 @@
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+# A Vue dashboard. Every dashboard's stela.toml is this file: only the id, and any notes of its own, differ.
+# Sources are read in order and the later one wins a conflict: what others wrote first, Acme's own last.
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/billing-dashboard"
+
+[[use]]
+from = "pkg:npm/@acme/*"                  # Acme's npm packages ship guidance for the version installed
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+[[use]]
+from = "../../shared/community-guides"  # in a real repository: from = "pkg:github/acme/community-guides@v1.0.0"
+
+[[use]]
+from = "../../shared/org-stela"           # from = "pkg:github/acme/org-stela@v3.1.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+[[use]]
+from = "../../shared/frontend-stela"      # from = "pkg:github/acme/frontend-stela@v1.2.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]

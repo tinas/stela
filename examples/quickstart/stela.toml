@@ -1,22 +1,13 @@
 #:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/your-org/hello-service"
 
-[render]
-targets = ["agents-md", "claude", "copilot", "cursor"]
-
-[[inscription]]
-id = "architecture"
-kind = "instructions"
+[[inscription]]                       # every agent, every file
 path = "docs/agents/architecture.md"
-summary = "How this service is put together"
-load = "always"                       # every agent, every file
+description = "How this service is put together"
 
 [[inscription]]
-id = "api-errors"
-kind = "instructions"
 path = "docs/agents/api-errors.md"
-summary = "API errors use application/problem+json"
-load = "always"
+description = "API errors use application/problem+json"
 when.paths = ["src/api/**"]           # only while editing the HTTP API

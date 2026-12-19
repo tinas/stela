@@ -65,7 +65,8 @@ runs:
         ROOT: ${{ inputs.root }}
       run: |
         stela sync --frozen --root "$ROOT"
-        if ! git diff --exit-code -- "$ROOT"; then
+        if [ -n "$(git status --porcelain -- "$ROOT")" ]; then   # changed or new files, .stela/ included
+          git status --short -- "$ROOT"
           echo "::error::The generated agent files are stale: run \`stela sync\` and commit the result."
           exit 1
         fi

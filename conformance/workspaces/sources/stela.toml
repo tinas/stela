@@ -1,0 +1,15 @@
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/sources"
+
+[[use]]
+from = "./guidance"          # rules, overlays and labels in one source
+
+[[use]]
+from = "pkg:npm/pkg-x"
+
+[[inscription]]
+path = "notes.md"            # id "notes", kind "instructions", load "always"
+
+[[inscription]]
+path = "skills/deploy"       # id "deploy", kind "skill"

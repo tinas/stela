@@ -29,21 +29,22 @@ def lock_delta(old: str | None, new: str | None) -> list[tuple[str, str]]:
     """(stela id, what changed) between two stela.lock texts."""
     before, after = lock_entries(old or "") or {}, lock_entries(new or "") or {}
     out = []
-    named = lambda e: e.get("version") or (e.get("commit") or "")[:12] or "(workspace)"
+    named = lambda e: e.get("version") or e.get("from") or "(workspace)"
     for sid, e in after.items():
         b = before.get(sid)
         if b is None:
-            out.append((sid, f"added ({e.get('source')}, {named(e)})"))
+            out.append((sid, f"added ({named(e)})"))
         elif b.get("version") != e.get("version"):
             out.append((sid, f"{b.get('version') or '–'} → {e.get('version') or '–'}"))
+        elif b.get("from") != e.get("from"):
+            out.append((sid, f"{b.get('from')} → {e.get('from')}"))
         elif b.get("commit") != e.get("commit"):
-            out.append((sid, f"commit {str(b.get('commit'))[:12]} → {str(e.get('commit'))[:12]}"
-                             + (f" (rev {b.get('rev')} → {e.get('rev')})" if b.get("rev") != e.get("rev") else "")))
+            out.append((sid, f"commit {str(b.get('commit'))[:12]} → {str(e.get('commit'))[:12]}"))
         elif b.get("digest") != e.get("digest"):
             out.append((sid, "content changed" + (" under the same version" if e.get("version") else "")))
         elif b.get("inscriptions") != e.get("inscriptions"):
             out.append((sid, "inscriptions changed"))
-    out += [(sid, f"removed ({b.get('source')}, {named(b)})") for sid, b in before.items() if sid not in after]
+    out += [(sid, f"removed ({named(b)})") for sid, b in before.items() if sid not in after]
     return out
 
 

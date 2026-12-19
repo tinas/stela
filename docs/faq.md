@@ -14,11 +14,11 @@ No. Nothing runs between an agent and its files: no server, no plugin, no proxy.
 
 ### What if we stop using Stela?
 
-Delete `stela.toml`, `stela.lock` and `.stela/`. `AGENTS.md`, `CLAUDE.md` and the rule files stay as they are, plain text that every agent keeps reading; remove the `<!-- stela:begin -->` markers, or keep editing them by hand. Nothing else in the repository depends on Stela.
+Delete `stela.toml` and `stela.lock`. Everything else stays as it is, plain text that every agent keeps reading: `AGENTS.md`, `CLAUDE.md` and the rule files. Copy the guides they name from `.stela/` into the repository first, or point the files at their sources. Remove the `<!-- stela:begin -->` markers, or keep editing the files by hand. Nothing else in the repository depends on Stela.
 
 ### Is it only for JavaScript?
 
-No. Selection runs on facts that every language has: the file's path and language, the dependencies the build uses, and the task. Stela reads dependencies from Maven and Gradle, npm, Cargo, Go, PyPI, Dart and Conan, and from any CycloneDX SBOM. Code without a package manager, such as SQL or Terraform, is selected by path. [ecosystems.md](ecosystems.md) has the details. The resolver is written in Python, but it needs nothing from your stack.
+No. Selection runs on facts that every language has: the file's path and imports, the dependencies the build uses, and the task. Stela reads dependencies from Maven and Gradle, npm, Cargo, Go, PyPI, Dart and Conan, and from any CycloneDX SBOM. Code without a package manager, such as SQL or Terraform, is selected by path. [ecosystems.md](ecosystems.md) has the details. The resolver is written in Python, but it needs nothing from your stack.
 
 ### How is this different from Agent Skills?
 
@@ -36,16 +36,16 @@ They are the same idea, guidance that ships with the package, each in one ecosys
 
 That is the risk Stela is designed around, from the first version. [security.md](security.md) walks through each threat; in short:
 
-- **A package is ignored unless you trust it.** `[trust] packages = ["pkg:npm/@acme/*"]` lists whose guidance you read; nothing else gets in, and `stela sync` tells you which packages ship guidance you do not trust.
-- **No code runs.** A stela supplies text and configuration. A package's check runs only a tool you allow, found outside the workspace, with the arguments you give it. A stela can never install a hook. A package's eval runs only if you ask for it by name.
-- **Every change is reviewed.** `stela.lock` records a digest of every stela, so changed guidance shows up in the pull request, and `stela install` refuses content that differs from the lock under the same version.
-- **Nothing hides from review.** Guidance from a package with invisible Unicode characters, which a model reads and a reviewer does not see, is not delivered.
-- **You decide whom to believe.** Git sources can be required to be signed (`[trust] signers`), and labelers you trust can mark a stela `suspicious`, which excludes it.
-- **Your rules win.** A package cannot lock or override your own guidance, and every delivered section names its source.
+- **Nothing is read unless you declare it.** A `[[use]]` entry with `from = "pkg:npm/@acme/*"` says whose guidance you read; nothing else gets in, not even a `stela.toml` in a folder of your own repository that no `from` names, and `stela sync` tells you which packages ship guidance you did not name.
+- **No code runs.** A stela supplies text and configuration. Only your `stela.toml` names a command: another stela's check runs only a tool its `[[use]]` entry allows, found outside the workspace, with the arguments given there. A stela can never install a hook. Another stela's eval runs only if you ask for it by name.
+- **Every change is reviewed.** `stela.lock` records a digest of every stela, so changed guidance shows up in the pull request, and the text itself is reviewed where it changes, in the stela's own repository. In CI, `stela sync --frozen` fails on content that changed under the same version, and `stela install` never installs it.
+- **Nothing hides from review.** Guidance from outside your repository with invisible Unicode characters, which a model reads and a reviewer does not see, is not delivered.
+- **You decide whom to believe.** Repositories can be required to be signed (`security.signers`), and labelers you trust can mark a stela `suspicious`, which excludes it.
+- **Your rules win.** A package can only add guidance: it cannot lock or override any. Your own inscriptions come last, and every delivered section names its source.
 
 ### Why does Stela create a `.stela/` folder?
 
-For the same reason a package manager creates `node_modules/`: guidance from outside the repository has to be readable at a stable path inside it. An agent that follows a pointer in `AGENTS.md`, such as "When the task is review: Code review checklist → `.stela/pkg-github-acme-org-stela/review.md`", needs that file on disk, and guidance inside a jar, a Go module cache or another git repository is not. `.stela/` holds those copies, and `.stela/cache/` the git checkouts. It is not committed: `stela install` rebuilds it from `stela.lock`, from a session hook or a setup step. Always-on guidance is inlined in `AGENTS.md` and the rule files, so a plain clone works without it. Teams that want no install step at all set `[render] vendor = true` and commit `.stela/`, as Go projects commit `vendor/`.
+For the same reason a package manager creates `node_modules/`: guidance from outside the repository has to be readable at a stable path inside it. An agent that follows a pointer in `AGENTS.md`, such as "When the task is review: Code review checklist → `.stela/pkg-github-acme-org-stela/review.md`", needs that file on disk, and guidance inside a jar, a Go module cache or another git repository is not. `.stela/` holds the one copy of each file the generated files name, and nothing else: they name a guide and never copy its text, so every guidance text exists once. It is not committed: `stela install` rebuilds it from `stela.lock`, from a session hook or a setup step, and `.stela/cache/` keeps the git checkouts.
 
 ### Does it work for a single repository?
 
@@ -53,11 +53,11 @@ Yes. A `stela.toml` with only the repository's own inscriptions already gives yo
 
 ### What about monorepos?
 
-Put a `stela.toml` in any directory. A nested stela applies only to files under its directory, and it is more specific than the root's, so a package's own guidance wins over the repository's.
+List each package's folder in the root's `stela.toml`: `[[use]]` with `from = "./packages/web"`. That folder's `stela.toml` writes its globs from the repository root, such as `when.paths = ["packages/web/**"]`, so its guidance loads only for its own files. A `stela.toml` that no `from` names is never read, so a folder copied in from another project cannot add guidance, or a check, with your repository's authority.
 
 ### Does it slow agents down?
 
-Reading guidance costs nothing extra: agents read files that are already written. What costs something is always-on text, which every session pays for in tokens; `[render] budget` keeps it visible. The hooks are quick, except for the checks themselves: `stela check --hook` runs only the checks that apply to the edited file, and each takes as long as the linter it runs.
+Reading guidance costs nothing extra: agents read files that are already written. What costs something is always-on text, which every session pays for in tokens; `render.budget` keeps it visible. The hooks are quick, except for the checks themselves: `stela check --hook` runs only the checks that apply to the edited file, and each takes as long as the linter it runs.
 
 ### Why the name?
 

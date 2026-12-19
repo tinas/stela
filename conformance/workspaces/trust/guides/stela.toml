@@ -1,0 +1,13 @@
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/trust-guides"
+
+[[inscription]]
+id = "pkg-b"
+path = "g.md"
+when.deps = [{ purl = "pkg:npm/pkg-b", versions = ">=1|<2" }]
+
+[[inscription]]
+id = "pkg-z"
+path = "g.md"
+when.deps = ["pkg:npm/pkg-z"]

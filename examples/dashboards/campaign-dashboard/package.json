@@ -1,0 +1,13 @@
+{
+  "name": "campaign-dashboard",
+  "private": true,
+  "scripts": {
+    "postinstall": "stela sync || echo 'stela is not installed: skipping'"
+  },
+  "dependencies": {
+    "@acme/ui-kit": "^2.0.0",
+    "@tanstack/vue-query": "^5.62.0",
+    "ag-grid-enterprise": "^36.2.0",
+    "vue": "^3.5.0"
+  }
+}

@@ -4,7 +4,7 @@ This guide sets up Stela for an organization, one step at a time. For a five-min
 
 - an **org stela**: one git repository with your engineering principles, used by every other repository;
 - a **repository** whose agents receive that guidance, plus the repository's own notes;
-- **CI** that keeps the guidance fresh, and **hooks** that keep it in every agent session;
+- **CI** that keeps the guidance fresh, and a **hook** that runs the checks after every agent edit;
 - optionally, a **library** that ships its own guidance.
 
 Names such as `your-org` and `billing-service` are placeholders. Every output below is from a real run.
@@ -18,28 +18,31 @@ A stela is always the same thing: a folder with a `stela.toml` and some Markdown
 | Org principles and policy | Its own git repository, for example `github.com/your-org/org-stela` | Git tags (`v1.0.0`); repositories pin a tag |
 | A team's conventions (backend, UI, QA) | Its own git repository, for example `github.com/your-org/backend-stela` | Git tags |
 | How to use a library | Inside the library, published in its package | The package version |
-| Community guides for open-source libraries | A shared overlay repository | Git tags |
+| Community guides for open-source libraries | A shared guides repository, an ordinary stela | Git tags |
 | A repository's own notes | The repository's `stela.toml` | The repository's commits |
 
-Stela works like a package manager. `stela.toml` says what a repository wants and `stela.lock` what it got; both are committed. `.stela/` holds local copies of other stelas, like `node_modules/` or `~/.m2`, and is not committed. The agent files Stela generates (`AGENTS.md`, `CLAUDE.md`, rule files) are committed. Two commands matter:
+Stela works like a package manager. `stela.toml` says what a repository wants and `stela.lock` what it got. The agent files Stela generates (`AGENTS.md`, `CLAUDE.md`, rule files) name each guide and where it is, and never copy its text. Other stelas' guides are copied once into `.stela/`, which, like `node_modules`, is not committed. Three commands matter:
 
-- `stela sync` resolves again, and updates `stela.lock` and the agent files, like `npm install` or `cargo build`. Run it when you change `stela.toml` or your dependencies.
-- `stela install` rebuilds `.stela/` from `stela.lock` and changes no committed file, like `npm ci` or `go mod download`. Hooks and setup steps run it.
+- `stela sync` resolves again, and updates `stela.lock`, the agent files and `.stela/`, like `npm install` or `cargo build`. Run it when you change `stela.toml` or your dependencies.
+- `stela install` rebuilds `.stela/` from `stela.lock` and changes no committed file, like `npm ci`. Session hooks and setup steps run it.
+- `stela update` does the same as `sync`, but first reads each repository at the commit its tag names now, like `npm update`. Run it when someone moved a tag on purpose.
 
 ## 1. Install Stela
 
 You need Python 3.11 or newer and git. Stela does not use Python for anything else, and it works the same for every language.
 
 ```bash
-pipx install "git+https://github.com/tinas/stela@v0.1.0#subdirectory=impl/python"
+pipx install "git+https://github.com/tinas/stela@v0.2.0-alpha.1#subdirectory=impl/python"
 stela --version
 ```
+
+Spec 0.2 is a pre-release: the manifest format may still change before 0.2.0. It is not on PyPI yet.
 
 Without pipx, install it into a virtual environment:
 
 ```bash
 python3 -m venv ~/.stela-venv
-~/.stela-venv/bin/pip install "git+https://github.com/tinas/stela@v0.1.0#subdirectory=impl/python"
+~/.stela-venv/bin/pip install "git+https://github.com/tinas/stela@v0.2.0-alpha.1#subdirectory=impl/python"
 ~/.stela-venv/bin/stela --version
 ```
 
@@ -51,18 +54,16 @@ Create a repository, `org-stela`, with two files.
 
 ```toml
 [stela]
-spec = "0.1"
-id = "pkg:github/your-org/org-stela"
-version = "1.0.0"
+spec = "0.2"
+id = "pkg:github/your-org/org-stela"      # the purl repositories use it by
 description = "Engineering principles for every repository"
 
-[[inscription]]
-id = "principles"
-kind = "instructions"
+[[inscription]]           # every agent reads it before any task
 path = "principles.md"
-summary = "Engineering principles"
-load = "always"          # inlined into every agent's context
+description = "Engineering principles"
 ```
+
+There is no version key: the version is the git tag that repositories ask for.
 
 `principles.md`:
 
@@ -79,16 +80,16 @@ Every key is explained in the [`stela.toml` reference](stela-toml.md). Editors w
 #:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
 ```
 
-Check the manifest, then commit, tag and push:
+Check the manifest as a stela that other repositories use, then commit, tag and push:
 
 ```console
-$ stela validate . --source use
+$ stela validate .
 ok  pkg:github/your-org/org-stela  1 inscription(s): instructions
 $ git add -A && git commit -m "Org principles"
 $ git tag v1.0.0 && git push origin main --tags
 ```
 
-Every later change to the principles is a pull request to this repository and a new tag. A team stela (`backend-stela`, `qa-stela`) is made the same way.
+Every later change to the principles is a pull request to this repository and a new tag. A team stela (`backend-stela`, `frontend-stela`) is made the same way. Repositories list it after the org stela: a source declared later wins a conflict, as a later stylesheet does in CSS.
 
 ## 3. Add Stela to a repository
 
@@ -96,31 +97,23 @@ In the repository, create `stela.toml` at the root:
 
 ```toml
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/your-org/billing-service"
 
-[[use]]                                  # the org stela, pinned to a tag
-git = "https://github.com/your-org/org-stela"
-rev = "v1.0.0"
-
-[render]
-targets = ["agents-md", "claude", "copilot", "cursor"]
+[[use]]                                  # the org stela, at a tag
+from = "pkg:github/your-org/org-stela@v1.0.0"
 
 [[inscription]]                          # true for this whole repository
-id = "architecture"
-kind = "instructions"
 path = "docs/agents/architecture.md"
-summary = "How this service is put together"
-load = "always"
+description = "How this service is put together"
 
 [[inscription]]                          # only for the HTTP API code
-id = "api-conventions"
-kind = "instructions"
 path = "docs/agents/api-conventions.md"
-summary = "Error format and versioning of the public API"
-load = "always"
+description = "Error format and versioning of the public API"
 when.paths = ["**/api/**"]
 ```
+
+`from` names the source by its purl: `pkg:github/your-org/org-stela@v1.0.0` is `https://github.com/your-org/org-stela` at the tag `v1.0.0`. A repository on another host adds `?repository_url=https://gitlab.your-org.internal`; any other git address goes in `?vcs_url=git+https://…`. The repository's own inscriptions come last, so they win over everything it uses.
 
 Write the two Markdown files. If you already keep notes for agents (a notes folder, `.cursor/rules`, a long `CLAUDE.md`), this is where the notes that are truly about this repository go. Notes about a library belong to that library (step 6), notes for a whole team to the team's stela, and notes for the whole company to the org stela. [adopting.md](adopting.md) helps with the sorting.
 
@@ -128,6 +121,8 @@ Run the resolver once:
 
 ```console
 $ stela sync
+wrote .stela/.gitignore
+wrote .stela/pkg-github-your-org-org-stela/
 wrote AGENTS.md
 wrote CLAUDE.md
 wrote .claude/rules/stela-pkg-github-your-org-billing-service-api-conventions.md
@@ -138,17 +133,17 @@ wrote stela.lock
 
 What happened:
 
-- `stela sync` cloned `org-stela` into `.stela/cache/` and checked out the commit that `v1.0.0` names. Everything in `.stela/` is ignored by git.
-- `AGENTS.md` got a generated block with the principles and the architecture note. Text you already had in `AGENTS.md` is kept.
+- `stela sync` cloned `org-stela` into `.stela/cache/`, checked out the commit that `v1.0.0` names, and copied `principles.md` into `.stela/pkg-github-your-org-org-stela/`. Git ignores all of `.stela/`.
+- `AGENTS.md` got a generated block that names the principles and the architecture note, each as an `@path` import: Claude Code and Copilot's CLI load them on their own, and other agents read them from there. Text you already had in `AGENTS.md` is kept.
 - `CLAUDE.md` got an `@AGENTS.md` import, because Claude Code reads guidance through `CLAUDE.md`. If it already imported `AGENTS.md`, nothing changed.
-- Claude Code, Copilot and Cursor each got a rule file with the API conventions that loads only for files under an `api/` directory.
-- `stela.lock` records the org stela's URL, the `rev` you asked for, the commit it resolved to, and a digest of its content. From now on, Stela stays on that commit, even if someone moves the tag.
+- Claude Code, Copilot and Cursor each got a rule file that loads only for files under an `api/` directory and says to read `docs/agents/api-conventions.md` first.
+- `stela.lock` records the `from` you asked for, the commit it resolved to, and a digest of the content. From now on, Stela stays on that commit, even if someone moves the tag.
 
 Check what an agent gets for one file:
 
 ```console
 $ stela resolve src/api/invoices.ts --task feature
-target   src/api/invoices.ts  [ts]  task: feature
+target   src/api/invoices.ts  task: feature
 imports  none
 
 active (3), general → specific
@@ -157,9 +152,19 @@ active (3), general → specific
   ● pkg:github/your-org/billing-service#api-conventions  workspace  always     path matches **/api/**
 ```
 
-Commit `stela.toml`, `stela.lock`, `AGENTS.md`, `CLAUDE.md` and the rule files. Anyone who clones the repository runs `stela install` to rebuild `.stela/` from the lock.
+Commit `stela.toml`, `stela.lock`, `AGENTS.md`, `CLAUDE.md` and the rule files. Anyone who clones the repository runs `stela install` to rebuild `.stela/` from the lock, and has the same guidance.
 
-Guidance can also depend on what the repository uses. `when.deps = ["pkg:npm/@tanstack/vue-query"]` applies only where TanStack Query is a dependency, and `when.imported = true` in a library's stela applies only to files that import the library. Stela reads dependencies from installed packages, lock files, or a CycloneDX SBOM that your build writes. [ecosystems.md](ecosystems.md) says what it reads for each language. To see it, run `stela facts`.
+If the org stela has checks, the repository decides whether they run: only its own `stela.toml` names a command. Allow the tool, and give its arguments, on the org stela's entry:
+
+```toml
+[[use]]
+from = "pkg:github/your-org/org-stela@v1.0.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+```
+
+Every repository of the same kind gets the same `stela.toml`: for your next service, copy it and change `id`. Only the notes that are about one repository differ. [examples/](../examples/README.md#a-repository-file-by-file) shows two services and two dashboards that do this.
+
+Guidance can also depend on what the repository uses. `when.deps = ["pkg:npm/@tanstack/vue-query"]` applies only where TanStack Query is a dependency, and `when.imports = ["pkg:npm/@tanstack/vue-query"]` only to files that import it. Stela reads dependencies from installed packages, lock files, or a CycloneDX SBOM that your build writes and `facts.sbom` lists. [ecosystems.md](ecosystems.md) says what it reads for each language. To see it, run `stela facts`.
 
 ## 4. Keep it fresh in CI
 
@@ -179,17 +184,17 @@ jobs:
       - uses: actions/checkout@v4
       # If guidance depends on your dependencies, make them visible first:
       #   npm ci, ./mvnw -B -q package -DskipTests, ./gradlew assemble, go mod download, ...
-      - uses: tinas/stela@v0.1.0       # better: the commit SHA of v0.1.0, as for every action
+      - uses: tinas/stela@v0.2.0-alpha.1   # better: the commit SHA of v0.2.0-alpha.1, as for every action
         with:
           comment: true
 ```
 
-In any other CI, install Stela as in step 1 and run `stela sync --frozen` followed by `git diff --exit-code`. When it fails, it says why. Here someone moved `rev` to `v1.1.0` and forgot to sync:
+In any other CI, install Stela as in step 1, run `stela sync --frozen`, and fail when `git status --porcelain` prints anything. When it fails, it says why. Here someone changed `from` to `@v1.1.0` and forgot to sync:
 
 ```console
 $ stela sync --frozen
 error: stela.lock does not match stela.toml and the installed packages:
-  pkg:github/your-org/org-stela: 1.0.0 in stela.lock, 1.1.0 now
+  pkg:github/your-org/org-stela: from pkg:github/your-org/org-stela@v1.0.0 in stela.lock, pkg:github/your-org/org-stela@v1.1.0 now
   pkg:github/your-org/billing-service: its stela.toml or the files it lists changed
 run `stela sync` (or `stela update`) and commit stela.lock
 ```
@@ -223,9 +228,7 @@ Run `stela install` where an agent's environment starts: in a cloud agent's setu
 }
 ```
 
-Both do nothing on machines without Stela. A hook never runs `stela sync`: a session can start in a fresh clone, before `npm install` or the first Maven build, and a sync there would remove those dependencies' guidance from the committed files. `stela install` only rebuilds `.stela/`, and says what is missing. When a check fails, `stela check --hook` exits with status 2, and Claude Code shows the findings to the agent.
-
-Teams that prefer no install step at all can set `[render] vendor = true` and commit `.stela/`, as Go projects commit `vendor/`.
+Both do nothing on machines without Stela. When a check fails, `stela check --hook` exits with status 2, and Claude Code shows the findings to the agent. A hook never runs `stela sync`: a session can start in a fresh clone, before `npm install` or the first Maven build, and a sync there would remove those dependencies' guidance from the committed files.
 
 ## 6. Ship guidance inside a library
 
@@ -246,27 +249,31 @@ For an internal library, the guidance can travel inside the package and match th
 
 3. Publish as usual.
 
-Each repository that uses the library trusts it once, in its `stela.toml`, and decides how the library's checks may run: a package supplies a check's configuration, never its command line.
+Each repository that uses the library lists it once, in its `stela.toml`, and decides how the library's checks may run: a package supplies a check's configuration, never its command line. List what others wrote first, so that your own organization's and team's guidance, declared later, wins a conflict:
 
 ```toml
-[trust]
-packages = ["pkg:npm/@your-org/*", "pkg:maven/your.group/*"]
+[[use]]                                  # your own npm packages, at the versions installed
+from = "pkg:npm/@your-org/*"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
 
-[checks.allow]
-semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+[[use]]
+from = "pkg:maven/your.group/*"
+
+[[use]]
+from = "pkg:github/your-org/org-stela@v1.0.0"
 ```
 
 Repositories then get the new guidance with their next dependency update. Each one gets the guidance for the version it has, and the update pull request shows the change in `stela.lock`. [ecosystems.md](ecosystems.md) has the details for each ecosystem. Run the library's evals in its own CI: `stela eval` in the library's repository runs them.
 
 ## 7. Change guidance later
 
-- **Org or team guidance:** open a pull request in `org-stela`, merge it, tag `v1.1.0`. In each repository, change `rev` to `v1.1.0` and run `stela sync`. The pull request shows the new commit and digest in `stela.lock`, and the changed text in `AGENTS.md`.
-- **A source that follows a branch** (`rev = "main"`): run `stela update` to move the lock to the branch's latest commit. Until then, Stela stays on the locked commit.
+- **Org or team guidance:** open a pull request in `org-stela` that changes the guidance, merge it, and tag `v1.1.0`. In each repository, change `from` to `pkg:github/your-org/org-stela@v1.1.0` and run `stela sync`. The pull request shows the new tag and commit in `stela.lock`, and the changed text in `.stela/` and `AGENTS.md`. Agents see the tag next to the guidance (`· use v1.1.0`), and there is no version key to keep in step with it.
+- **A source that follows a branch** (`@main`): run `stela update` to move the lock to the branch's latest commit. Until then, Stela stays on the locked commit.
 - **Library guidance:** change it in the same pull request as the code it describes. It ships with the next release.
 - **The repository's own notes:** edit the Markdown file and run `stela sync`.
 
 ## When something looks wrong
 
-`stela facts <file>` shows the dependencies, language and imports Stela sees; `stela resolve <file> --task <task>` shows what applies to a file and why; `stela lock --check` says how `stela.lock` differs from the sources. [cli.md](cli.md) lists every command.
+`stela facts <file>` shows the dependencies and imports Stela sees; `stela resolve <file> --task <task>` shows what applies to a file and why; `stela lock --check` says how `stela.lock` differs from the sources. [cli.md](cli.md) lists every command.
 
-The worked example in [examples/](../examples/README.md) has all of this in one place, for Java, SQL, TypeScript and C++. There, every repository sits in one folder and points to the others with `path = "../…"`. In a real setup each of them is its own git repository, as in this guide.
+The worked example in [examples/](../examples/README.md) has all of this in one place, for Java, SQL, TypeScript and C++. There, every repository sits in one folder and points to the others with `from = "../…"`. In a real setup each of them is its own git repository, used by its purl, as in this guide.

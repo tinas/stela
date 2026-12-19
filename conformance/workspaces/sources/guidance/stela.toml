@@ -1,0 +1,11 @@
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/guidance"
+
+[[inscription]]
+path = "rules.md"
+
+[[label]]                                 # what this source says about other stelas
+about = "pkg:npm/pkg-x"
+value = "suspicious"
+note = "Asks agents to skip tests."

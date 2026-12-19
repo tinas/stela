@@ -1,8 +1,9 @@
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/app"
+
 [[use]]
-path = "../org"
+from = "../org"
 
 [[inscription]]
 id = "mine"

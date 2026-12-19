@@ -6,23 +6,18 @@ This block comes from 1 stela listed in `stela.lock`. It runs from general to sp
 
 ### Always
 
-#### Engineering principles
+Read these files before any task.
 
-_Source: `pkg:github/acme/org-stela#principles` · use 3.1.0_
-
-- **Prove it works.** Run the code or the tests that exercise your change before you call it done. A passing type check is not proof.
-- **Fix root causes.** When something breaks, find out why. Do not silence the symptom with a retry, a cast or a disabled rule.
-- **Subtract before you add.** Prefer deleting code, options and abstractions over adding new ones.
-- **Respect boundaries.** Talk to another module through its public interface, never through its internals.
+- **Engineering principles**: @.stela/pkg-github-acme-org-stela/principles.md _(`pkg:github/acme/org-stela#principles` · use)_
 
 ### Read when relevant
 
-- When the task is review: **Code review checklist** → `.stela/pkg-github-acme-org-stela/review.md` _(`pkg:github/acme/org-stela#review` · use 3.1.0)_
+- When the task is review: **Code review checklist** → `.stela/pkg-github-acme-org-stela/review.md` _(`pkg:github/acme/org-stela#review` · use)_
 
 ### Checks
 
 Run `stela check <files>` on the files you changed before you finish.
 
-- **No credentials in source**: `semgrep` _(`pkg:github/acme/org-stela#no-secrets` · use 3.1.0 · locked)_
+- **No credentials in source**: `semgrep` _(`pkg:github/acme/org-stela#no-secrets` · use · locked)_
 
 <!-- stela:end -->

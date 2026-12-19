@@ -1,13 +1,12 @@
 # Roadmap
 
-Version 0.1 is the first release; [CHANGELOG.md](../CHANGELOG.md) says what it includes. This page lists what is still open. Reasons for changes are recorded in [decisions.md](decisions.md).
+Version 0.1 was the first release, and 0.2, with specification draft 0.2, is next; [CHANGELOG.md](../CHANGELOG.md) says what each includes. This page lists what is still open. Reasons for changes are recorded in [decisions.md](decisions.md).
 
 ## Next
 
-- [ ] Publish `stelaproto` to PyPI
 - [ ] More fact sources: `pnpm-lock.yaml`, `yarn.lock`, Gradle version catalogs, and stelas shipped in Conan packages
 - [ ] Sigstore signatures, for stelas published outside git
-- [ ] The public overlay collection, `tinas/stela-overlays` ([how to write an overlay](writing-guidance.md#writing-an-overlay))
+- [ ] A public collection of community guides, `tinas/stela-guides` ([how to write a guide](writing-guidance.md#writing-a-guide-for-a-package-that-ships-none))
 
 ## 1.0
 

@@ -1,5 +1,5 @@
 # docs/quickstart.md starts from a repository that has never run `stela sync`.
-# In your own repository, commit what it writes (everything below except .stela/).
+# In your own repository, commit everything it writes.
 AGENTS.md
 CLAUDE.md
 stela.lock

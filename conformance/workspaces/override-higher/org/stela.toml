@@ -1,5 +1,5 @@
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/org"
 [[inscription]]
 id = "policy"

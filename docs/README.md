@@ -6,10 +6,10 @@ Every coding agent asks for its own file: `.claude/`, `.cursor/rules`, `.github/
 flowchart LR
     O["Organization and team stelas<br/>git repositories, pinned"] --> S
     L["Library stelas<br/>inside their packages"] --> S
-    C["Overlays<br/>for libraries that ship none yet"] --> S
+    C["Community guides<br/>for libraries that ship none yet"] --> S
     R["Your repository<br/>stela.toml"] --> S
-    S["stela sync<br/>facts, selection, stela.lock"] --> F["AGENTS.md, CLAUDE.md,<br/>Claude, Copilot and Cursor rules,<br/>skill folders"]
-    F --> A["Every agent,<br/>with nothing to install"]
+    S["stela sync<br/>facts, selection, stela.lock"] --> F["AGENTS.md, CLAUDE.md,<br/>Claude, Copilot and Cursor rules,<br/>skill folders: what to read, and where"]
+    F --> A["Every agent"]
 ```
 
 ## Start here
@@ -39,6 +39,7 @@ flowchart LR
 |---|---|
 | **stela** | A folder with a `stela.toml` and the files it lists. An organization, a team, a library or a repository owns one. |
 | **inscription** | One unit of guidance in a stela: `instructions` (Markdown), a `skill`, a `check` (a linter configuration) or an `eval`. |
-| **source** | How a stela is reached: the **workspace** itself, **use** (over git), a **dependency** (inside an installed package), or an **overlay**. |
-| **facts** | What selection runs on: installed dependencies, the file's path, language and imports, and the task. |
+| **source** | How a stela is reached: the **workspace** itself, or through a `from` in `[[use]]`: a repository or folder (**use**), or a package's own stela (**package**). A community guide for a package is an ordinary stela. Nothing else is read. |
+| **precedence** | The order of declaration, as in CSS: `[[use]]` entries in order, the workspace's own inscriptions last. The later one wins a conflict. |
+| **facts** | What selection runs on: installed dependencies, the file's path and imports, and the task. |
 | **resolver** | A program that reads stelas and delivers them, such as the reference resolver `stela`. |

@@ -1,0 +1,11 @@
+{
+  "name": "billing-dashboard",
+  "private": true,
+  "scripts": {
+    "postinstall": "stela sync || echo 'stela is not installed: skipping'"
+  },
+  "dependencies": {
+    "@acme/ui-kit": "^1.4.0",
+    "vue": "^3.5.0"
+  }
+}

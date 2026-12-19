@@ -37,9 +37,9 @@ A block that needs a tool CI does not have, or that is shortened on purpose, get
 
 You are welcome to. Your resolver conforms when it passes every case in [conformance/cases.toml](conformance/cases.toml). Open an issue so we can list it.
 
-## Contributing overlays
+## Contributing guides for open-source packages
 
-Overlays for open-source packages will live in a separate repository (`tinas/stela-overlays`). Until it exists, open an issue with the package and the guidance you would like to add.
+Community guides for open-source packages will live in a separate repository (`tinas/stela-guides`), as ordinary stelas. Until it exists, open an issue with the package and the guidance you would like to add.
 
 ## Security issues
 

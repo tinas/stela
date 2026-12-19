@@ -14,7 +14,7 @@ Knowledge lives with whoever owns the subject. The library knows the library, th
 
 ## 2. Facts, not guesses
 
-Guidance is selected by what is true in the workspace: the installed dependencies, the file being edited, its language, its imports, and the task at hand. Facts come from records that tools already keep, such as installed packages, lock files and SBOMs, never from guessing what a build file means. Agent file formats keep changing; these facts do not, and they are the same in TypeScript, Java, SQL and C++.
+Guidance is selected by what is true in the workspace: the installed dependencies, the file being edited and what it imports, and the task at hand. Facts come from records that tools already keep, such as installed packages, lock files and SBOMs, never from guessing what a build file means. Agent file formats keep changing; these facts do not, and they are the same in TypeScript, Java, SQL and C++.
 
 ## 3. Files in, files out
 
@@ -28,21 +28,21 @@ Guidance that cannot show that it leads an agent to correct code is a guess. Eva
 
 A stela is text and configuration, never code, and that text reaches an agent acting with the developer's permissions. Package managers spent years taking unsafe defaults back, such as install scripts that ran for every dependency. Stela starts where they ended up:
 
-- a package's guidance is read only if the workspace trusts the package;
-- a package supplies a check's configuration, but never its command line or its program;
+- nothing is read unless the workspace declares it, and a package's guidance only if the workspace names the package;
+- only the workspace's own `stela.toml` names a command: any other stela supplies a check's configuration, never its command line or its program;
 - nothing a stela ships is ever executed by a resolver;
-- text a reviewer cannot see, such as invisible Unicode, is never delivered from a package or an overlay;
+- text a reviewer cannot see, such as invisible Unicode, is never delivered from outside the workspace;
 - every change shows up in the lock file, and so in review.
 
-On top of the defaults, each workspace adds what it needs: signed sources, labelers it trusts, a frozen lock in CI. The workspace decides whom to believe, and its own rules always win. [security.md](security.md) walks through the threats one by one.
+On top of the defaults, each workspace adds what it needs: signed repositories, labelers it trusts, a frozen lock in CI. The workspace decides whom to believe, and its own rules always win. [security.md](security.md) walks through the threats one by one.
 
 ## 6. The workspace decides
 
-Guidance arrives from many owners, but one place decides what reaches the agents: the repository they work in. Its `stela.toml` lists every source it reads, every package it trusts and every tool it lets run, so a reviewer can see all of it in one file. Nothing is followed transitively, nothing is trusted by default, and a dependency can never install a hook, lock a rule or override the repository's own guidance.
+Guidance arrives from many owners, but one place decides what reaches the agents: the repository they work in. Its `stela.toml` declares every source it reads, in order, as a web page links its stylesheets: nothing is read unless it is declared, the later source wins a conflict, and the repository's own guidance comes last. Where a file sits never decides what it means. The same file names every package it trusts and every command it lets run, so a reviewer can see all of it in one place. Nothing is followed transitively, and a dependency can never install a hook, lock a rule or override any guidance.
 
 ## 7. Small and open
 
-Adopting Stela must stay cheap for everyone it asks something of. A library writes two tables. A resolver implements one part of the specification and proves it with the conformance suite, in any language. An agent does nothing. One tool's features stay out of the specification. We build in the open: the specification, the reference resolver, the conformance tests and every decision, with its reasons, are public.
+Adopting Stela must stay cheap for everyone it asks something of. A `stela.toml` is three tables: who you are, what you know, and whose guidance you read; everything else has a default. A library writes two of them, and an organization's thirtieth service has the same file as its first. A resolver implements one part of the specification and proves it with the conformance suite, in any language. An agent does nothing. One tool's features stay out of the specification. We build in the open: the specification, the reference resolver, the conformance tests and every decision, with its reasons, are public.
 
 ## What Stela will not become
 

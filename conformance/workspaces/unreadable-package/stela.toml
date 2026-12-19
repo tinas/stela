@@ -1,0 +1,10 @@
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/unreadable-package"
+
+[[use]]
+from = "pkg:npm/pkg-*"
+
+[[inscription]]
+id = "own"
+path = "g.md"

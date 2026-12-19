@@ -10,7 +10,7 @@ With a `stela.toml` in your package:
 - **You can prove it works.** An eval in your own CI runs a real agent on a small task with your guide, and fails when the guide goes stale.
 - **None of your code runs on their machines.** A stela is text and configuration. That is what makes it cheap for users to trust you.
 
-It takes three steps. The `@acme/ui-kit` package in [examples/](../examples/ui-app/node_modules/@acme/ui-kit/) is the finished result.
+It takes three steps. The `@acme/ui-kit` package in [examples/](../examples/dashboards/campaign-dashboard/node_modules/@acme/ui-kit/) is the finished result.
 
 ## 1. Write the guide and a `stela.toml`
 
@@ -26,17 +26,16 @@ Then list it in a `stela.toml` at the package root ([every key](stela-toml.md)).
 
 ```toml
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:npm/@acme/ui-kit"
 
 [[inscription]]
-id = "index"
-kind = "instructions"
-path = "agents/index.md"
-summary = "Ac* component index and prop conventions"
-load = "always"
-when.langs = ["vue"]          # or when.imported = true: only files that import the library
+path = "agents/index.md"      # its id is "index", from the file name
+description = "Ac* component index and prop conventions"
+when.paths = ["**/*.vue"]     # or when.imports = ["pkg:npm/@acme/ui-kit"]: only files that import it
 ```
+
+That is a complete `stela.toml`. There is no version key: every repository that reads your package gets the guide of the version it installed, in every agent, but only for its Vue files.
 
 Content you already ship, such as an Agent Skills folder or bundled docs, stays where it is: list it with its current `path`.
 
@@ -51,9 +50,9 @@ Content you already ship, such as an Agent Skills folder or bundled docs, stays 
 | Go | the module root | the module zip includes it |
 | Dart, Flutter | the package root | `dart pub publish` includes it |
 
-[Ecosystems](ecosystems.md) has the details for each. Validate before you publish:
+[Ecosystems](ecosystems.md) has the details for each. Validate before you publish. The finished example also has the eval from step 3 and a check (below), so it lists three inscriptions:
 
-<!-- doctest: cwd=examples/ui-app/node_modules/@acme/ui-kit -->
+<!-- doctest: cwd=examples/dashboards/campaign-dashboard/node_modules/@acme/ui-kit -->
 ```console
 $ stela validate .
 ok  pkg:npm/@acme/ui-kit  3 inscription(s): check, eval, instructions
@@ -63,11 +62,43 @@ ok  pkg:npm/@acme/ui-kit  3 inscription(s): check, eval, instructions
 
 ## 3. Prove it with an eval
 
-An eval is a small task, a starting fixture and assertions about the result ([writing guidance](writing-guidance.md#7-prove-it-with-an-eval)). Run it in your CI with the agent your users use, for example `--agent "claude -p --permission-mode acceptEdits {prompt}"`. Here, with the example's stand-in agent:
+An eval is a small task, a starting fixture and assertions about the files the agent leaves behind ([writing guidance](writing-guidance.md#7-prove-it-with-an-eval)). Write it next to the guide, in `agents/evals/select-filter.toml`, with the starting files in `agents/evals/fixture/`:
 
-<!-- doctest: cwd=examples/ui-app/node_modules/@acme/ui-kit -->
+```toml
+[eval]
+task = "feature"
+fixture = "fixture"           # copied as the agent's starting workspace
+prompt = """
+In src/Filters.vue, add a status filter using AcSelect from @acme/ui-kit with the choices Active, Paused and Archived.
+"""
+
+[[assert]]
+path = "src/Filters.vue"
+contains = "AcSelect"
+
+[[assert]]
+path = "src/Filters.vue"
+regex = ':items='
+
+[[assert]]
+path = "src/Filters.vue"
+not-regex = ':options='
+```
+
+List it in `stela.toml`, and say which guide it tests:
+
+```toml
+[[inscription]]
+kind = "eval"
+path = "agents/evals/select-filter.toml"
+covers = ["index"]            # the eval's agent gets this guide, and a failure names it
+```
+
+Run it in your CI with the agent your users use:
+
+<!-- doctest: skip: needs a real agent; this repository's CI runs the same eval with a stand-in that needs no API key -->
 ```console
-$ stela eval --agent "python3 $PWD/../../../../agents/naive-agent.py"
+$ stela eval --agent "claude -p --permission-mode acceptEdits {prompt}"
 PASS  pkg:npm/@acme/ui-kit#select-filter  (covers index)
       ✓ src/Filters.vue contains 'AcSelect'
       ✓ src/Filters.vue matches /:items=/
@@ -78,16 +109,16 @@ If the guide still said `:options`, this would fail before the release does.
 
 ## Tell your users
 
-Your users read your guidance only if they trust your package: by default, Stela reads no package's stela. Tell them in your README, for example:
+Your users read your guidance only if they name your package in a `[[use]]` entry: by default, Stela reads no package's stela. Tell them in your README, for example:
 
 ```markdown
 ### For coding agents
 
 This package ships guidance for coding agents as a [stela](https://github.com/tinas/stela),
-versioned with the package. To give it to your agents, trust it in your `stela.toml` and run `stela sync`:
+versioned with the package. To give it to your agents, add it to your `stela.toml` and run `stela sync`:
 
-    [trust]
-    packages = ["pkg:npm/@acme/ui-kit"]
+    [[use]]
+    from = "pkg:npm/@acme/ui-kit"
 ```
 
 You can also show it with a badge: [![agent guidance: stela](https://img.shields.io/badge/agent_guidance-stela-4b5563)](https://github.com/tinas/stela)
@@ -100,11 +131,21 @@ You can also show it with a badge: [![agent guidance: stela](https://img.shields
 
 Users trust you with text that reaches an agent acting with their permissions, so the protocol keeps that text to what it says it is ([security](security.md)):
 
-- A **check** in your stela supplies a linter configuration, such as a Semgrep rule. Each user decides whether the tool runs, and with which arguments, in their own `[checks.allow]`.
+- A **check** in your stela supplies a linter configuration, such as a Semgrep rule. Only a user's own `stela.toml` names a command: each user decides whether the tool runs, and with which arguments, in `checks` on the `[[use]]` entry that names your package. The `args` you write are what your own repository runs; a user's resolver ignores them:
+
+  ```toml
+  [[inscription]]
+  kind = "check"
+  path = "agents/checks/select-items.yml"
+  description = "AcSelect takes :items, not :options"
+  tool = "semgrep"
+  args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]   # for your own CI
+  when.paths = ["**/*.vue"]
+  ```
 - Your **evals** run in your CI, never on a user's machine unless they ask for them by name.
-- You cannot **lock** your guidance or **override** theirs: their own rules always win.
+- You cannot **lock** or **override** anything: a package's stela only adds guidance. Users who list their own organization's and team's sources after yours see those win a conflict, and their repository's own rules always come last.
 - Text with **hidden characters** is not delivered. Instructions to disable checks, run scripts or fetch URLs are a red flag too: a labeler your users follow can mark a stela that has them `suspicious`, which excludes it.
 
 ## Not your library?
 
-If a library you depend on ships nothing yet, write an [overlay](writing-guidance.md#writing-an-overlay) for it, and offer it upstream as the library's own `stela.toml`. A good overlay is the easiest first pull request.
+If a library you depend on ships nothing yet, write a [guide](writing-guidance.md#writing-a-guide-for-a-package-that-ships-none) for it, and offer it upstream as the library's own `stela.toml`. A good guide is the easiest first pull request.

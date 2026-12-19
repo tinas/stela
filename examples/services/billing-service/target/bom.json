@@ -1,0 +1,28 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "group": "org.flywaydb",
+      "name": "flyway-core",
+      "version": "10.20.1",
+      "purl": "pkg:maven/org.flywaydb/flyway-core@10.20.1"
+    },
+    {
+      "type": "library",
+      "group": "org.springframework.boot",
+      "name": "spring-boot",
+      "version": "3.4.1",
+      "purl": "pkg:maven/org.springframework.boot/spring-boot@3.4.1"
+    },
+    {
+      "type": "library",
+      "group": "org.springframework",
+      "name": "spring-context",
+      "version": "6.2.1",
+      "purl": "pkg:maven/org.springframework/spring-context@6.2.1"
+    }
+  ]
+}

@@ -1,11 +1,15 @@
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/trust"
-[trust]
-packages = ["pkg:npm/pkg-c", "pkg:npm/pkg-a"]
 
-[[overlay]]
-path = "overlays"
+[[use]]
+from = "pkg:npm/pkg-c"
+
+[[use]]
+from = "pkg:npm/pkg-a"
+
+[[use]]
+from = "./guides"
 
 [[inscription]]
 id = "own"

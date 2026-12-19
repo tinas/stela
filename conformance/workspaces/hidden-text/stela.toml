@@ -1,8 +1,12 @@
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/hidden-text"
-[trust]
-packages = ["pkg:npm/pkg-h", "pkg:npm/pkg-v"]
+
+[[use]]
+from = "pkg:npm/pkg-h"
+
+[[use]]
+from = "pkg:npm/pkg-v"
 
 [[inscription]]
 id = "own"

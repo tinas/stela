@@ -1,4 +1,3 @@
-.stela/
 __pycache__/
 *.egg-info/
 build/

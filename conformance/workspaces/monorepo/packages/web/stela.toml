@@ -1,14 +1,17 @@
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/monorepo-web"
+
 [[inscription]]
 id = "web"
 kind = "instructions"
 path = "g.md"
 load = "always"
+when.paths = ["packages/web/**"]          # globs are relative to the workspace root
+
 [[inscription]]
 id = "api"
 kind = "instructions"
 path = "g.md"
 load = "always"
-when.paths = ["src/api/**"]
+when.paths = ["packages/web/src/api/**"]

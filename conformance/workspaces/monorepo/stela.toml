@@ -1,6 +1,10 @@
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/monorepo"
+
+[[use]]
+from = "./packages/web"      # a folder of this repository; a stela.toml nobody declares is never read
+
 [[inscription]]
 id = "root"
 kind = "instructions"

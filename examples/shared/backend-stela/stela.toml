@@ -1,0 +1,38 @@
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+# The backend team's stela. Spring services list it under [[use]], after the org stela.
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/backend-stela"
+description = "Acme backend conventions for Spring services"
+
+[[inscription]]
+path = "service-layer.md"
+description = "Service layer and transaction boundaries"
+when.paths = ["**/*.java", "**/*.kt", "**/*.kts"]
+# Our conventions replace the community guide for Spring Boot, which services list before this stela.
+overrides = ["pkg:github/acme/community-guides#spring-boot-patterns"]
+
+[[inscription]]
+path = "migrations.md"
+description = "Flyway migrations are append-only"
+when.paths = ["**/db/migration/**"]
+when.deps = ["pkg:maven/org.flywaydb/flyway-core"]
+
+[[inscription]]
+kind = "eval"
+path = "evals/append-only.toml"
+covers = ["migrations"]
+
+[[inscription]]
+kind = "check"
+path = "checks/transactional-private.yml"
+description = "@Transactional on a private method has no effect"
+tool = "semgrep"
+args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+when.paths = ["**/*.java"]
+
+[[inscription]]
+path = "skills/integration-test"
+description = "Write a Spring integration test with Testcontainers"
+when.tasks = ["test"]
+when.paths = ["**/*.java", "**/*.kt", "**/*.kts"]

@@ -31,7 +31,6 @@ class Facts:
     root: Path
     deps: dict[str, Dep]
     path: str | None = None
-    langs: set[str] = field(default_factory=set)
     imports: set[str] = field(default_factory=set)
     task: str | None = None
 
@@ -222,14 +221,11 @@ def _python_locks(root: Path):
 
 # ------------------------------------------------------------------ CycloneDX SBOM (any ecosystem)
 
-SBOM_DEFAULTS = ("bom.json", "sbom.json", "*.cdx.json", "target/bom.json",
-                 "build/reports/bom.json", "build/reports/cyclonedx/bom.json")
-
-
-def _sbom(root: Path, patterns: list[str] | None = None):
-    """Components of CycloneDX JSON SBOMs, which build plugins generate with exact versions and purls."""
+def _sbom(root: Path, patterns: list[str]):
+    """Components of the CycloneDX JSON SBOMs that facts.sbom lists, which build plugins generate with exact
+    versions and purls."""
     seen: set[Path] = set()
-    for pattern in patterns if patterns is not None else SBOM_DEFAULTS:
+    for pattern in patterns:
         try:
             paths = sorted(root.glob(pattern))
         except (ValueError, NotImplementedError):
@@ -268,7 +264,7 @@ def workspace_deps(root: Path, sbom: list[str] | None = None) -> dict[str, Dep]:
     root = Path(root).resolve()
     deps: dict[str, Dep] = {}
     for extract in EXTRACTORS:
-        for dep in (extract(root, sbom) if extract is _sbom else extract(root)) or ():
+        for dep in (extract(root, sbom or []) if extract is _sbom else extract(root)) or ():
             if dep.version:
                 deps.setdefault(dep.purl, dep)
     return deps
@@ -289,9 +285,9 @@ def dependency_warnings(root: Path, deps: dict[str, Dep]) -> list[str]:
         ("package.json", "npm", _declares_npm_deps(root),
          "there is no node_modules/ or package-lock.json (install dependencies first)"),
         ("pom.xml", "maven", (root / "pom.xml").is_file(),
-         "there is no CycloneDX SBOM (target/bom.json) to read Maven dependencies from"),
+         "facts.sbom lists no CycloneDX SBOM to read Maven dependencies from (such as target/bom.json)"),
         ("build.gradle", "maven", any((root / n).is_file() for n in ("build.gradle", "build.gradle.kts")),
-         "there is no gradle.lockfile or CycloneDX SBOM to read Gradle dependencies from"),
+         "there is no gradle.lockfile, and facts.sbom lists no CycloneDX SBOM to read Gradle dependencies from"),
         ("Cargo.toml", "cargo", (root / "Cargo.toml").is_file(), "there is no Cargo.lock"),
         ("pyproject.toml", "pypi", (root / "pyproject.toml").is_file(),
          "there is no virtual environment (.venv/), uv.lock, poetry.lock or pinned requirements.txt"),
@@ -302,7 +298,7 @@ def dependency_warnings(root: Path, deps: dict[str, Dep]) -> list[str]:
             for name, eco, present, why in checks if present and eco not in have]
 
 
-# ------------------------------------------------------------------ dependency stelas (Appendix B)
+# ------------------------------------------------------------------ package stelas (Appendix A)
 
 def _maven_jar(group: str, artifact: str, version: str) -> Path | None:
     repos = [Path(p) for p in os.environ.get("STELA_MAVEN_REPO", "").split(os.pathsep) if p]
@@ -380,7 +376,7 @@ def dependency_stela_dir(root: Path, dep: Dep) -> Path | None:
     return None
 
 
-# ------------------------------------------------------------------ imports (heuristic, Appendix C)
+# ------------------------------------------------------------------ imports (heuristic, Appendix B)
 
 JS_RE = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"\n]+)['"]""")
 JVM_RE = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+)", re.M)
@@ -461,5 +457,4 @@ def target_facts(root: Path, deps: dict[str, Dep], path: str | None, task: str |
             rel = p.relative_to(root.resolve()).as_posix()
         except ValueError:
             rel = Path(path).as_posix()
-    return Facts(root=root, deps=deps, path=rel, langs=langs_for(rel) if rel else set(),
-                 imports=target_imports(root, rel, deps) if rel else set(), task=task)
+    return Facts(root=root, deps=deps, path=rel, imports=target_imports(root, rel, deps) if rel else set(), task=task)

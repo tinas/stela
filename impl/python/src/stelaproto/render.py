@@ -16,7 +16,29 @@ TARGET_DIRS = {"claude": ".claude/rules", "copilot": ".github/instructions", "cu
 TARGET_SUFFIX = {"claude": ".md", "copilot": ".instructions.md", "cursor": ".mdc"}
 SKILL_DIRS = {"agents-md": ".agents/skills", "claude": ".claude/skills"}  # Codex, Cursor, Copilot; Claude Code
 SKILL_MARK = ".stela-generated"
+STELA_REF_RE = re.compile(r"\.stela/[^`\s)]+")   # a pointer into .stela/ in a delivered text
 SKILL_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")  # the Agent Skills naming rule
+
+
+def _write(path: Path, text: str) -> bool:
+    """Write `text` to `path` unless it already holds exactly that. True if it wrote, so that `stela sync` reports
+    only what changed, as `npm install` says "up to date" instead of listing every package again."""
+    if path.is_file() and path.read_text(encoding="utf-8", errors="replace") == text:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
+def expand_braces(glob: str) -> list[str]:
+    """`src/{api,web}/**` -> `src/api/**`, `src/web/**`. Copilot's `applyTo` and Cursor's `globs` separate
+    patterns with commas, so a brace alternative would be split in two there (SPEC §3.7 allows braces)."""
+    start = glob.find("{")
+    end = glob.find("}", start + 1) if start >= 0 else -1
+    if start < 0 or end < 0:
+        return [glob]
+    head, alts, tail = glob[:start], glob[start + 1:end].split(","), glob[end + 1:]
+    return [g for alt in alts for g in expand_braces(head + alt + tail)]
 
 
 def _location(ws: Workspace, ins: Inscription) -> str:
@@ -29,28 +51,62 @@ def _location(ws: Workspace, ins: Inscription) -> str:
     return rel + ("/SKILL.md" if ins.kind == "skill" else "")
 
 
-def materialize(ws: Workspace, skip: set[str] | frozenset = frozenset()) -> None:
-    out = ws.root / ".stela"
-    if out.is_dir():
-        for child in out.iterdir():
-            if child.name != "cache":
-                shutil.rmtree(child) if child.is_dir() else child.unlink()
-    out.mkdir(exist_ok=True)
-    if ws.vendor:   # [render] vendor = true: commit the copies, like Go's vendor/ or Yarn's zero-installs
-        (out / ".gitignore").write_text("# Vendored: commit .stela/ except the download cache.\ncache/\n")
-    else:           # default: like node_modules, rebuilt by `stela sync` from stela.lock
-        (out / ".gitignore").write_text("# Rebuilt by `stela sync` from stela.lock, like node_modules.\n*\n")
+def _inlined(ins: Inscription) -> bool:
+    """Whether a scoped rule file holds the inscription's text, rather than a pointer to it."""
+    return ins.load == "always" and ins.kind == "instructions"
+
+
+def _rule_name(target: str, ins: Inscription) -> str:
+    return f"stela-{slug(ins.ref).lower()}{TARGET_SUFFIX[target]}"
+
+
+GITIGNORE = "# Rebuilt by `stela install` or `stela sync` from stela.lock, like node_modules.\n*\n"
+
+
+def _stela_targets(ws: Workspace) -> dict[str, Inscription]:
+    """`.stela/<slug>/<path>`, as a delivered text points to it, -> the inscription of another stela it copies."""
+    out = {}
     for s in ws.stelas:
-        if s.source == "workspace" or s.id in skip:
+        if s.source == "workspace":
             continue
-        dest = out / slug(s.id)
         for ins in s.inscriptions:
-            src = s.root / ins.path
-            if ins.kind == "eval" or not src.exists() or (ins.hidden and s.source in ("dependency", "overlay")):
-                continue  # evals are run, not read; hidden text is never delivered (SPEC §10.7)
-            target = dest / ins.path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(src, target, dirs_exist_ok=True) if src.is_dir() else shutil.copyfile(src, target)
+            if ins.kind != "eval" and not ins.hidden:   # hidden text is never delivered (SPEC §10.7)
+                out[_location(ws, ins)] = ins
+    return out
+
+
+def materialize(ws: Workspace, texts: list[str], skip: set[str] | frozenset = frozenset()) -> int:
+    """Copy into .stela/ exactly what the delivered texts point to: the one copy, in the workspace, of each
+    guidance file of another stela (SPEC §9). Nothing else: checks read their configuration where it is, and
+    skills are in the skill folders. .stela/ is not committed; `stela install` rebuilds it from stela.lock.
+    Returns how many files it holds."""
+    known = _stela_targets(ws)
+    wanted: dict[str, Path] = {}   # path under .stela/ -> the file it copies
+    for ref in {m for text in texts for m in STELA_REF_RE.findall(text)}:
+        ins = known.get(ref)
+        if not ins or ins.stela.id in skip:
+            continue
+        src = ins.abspath
+        for f in ([x for x in src.rglob("*") if x.is_file()] if src.is_dir() else [src]):
+            wanted[f"{slug(ins.stela.id)}/{f.relative_to(ins.stela.root).as_posix()}"] = f
+    out = ws.root / ".stela"
+    if not wanted and not out.is_dir():
+        return 0
+    _write(out / ".gitignore", GITIGNORE)
+    for rel, src in wanted.items():
+        dest = out / rel
+        if not dest.is_file() or dest.read_bytes() != src.read_bytes():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+    for f in sorted(out.rglob("*")):
+        rel = f.relative_to(out).as_posix()
+        if f.is_file() and rel != ".gitignore" and not rel.startswith("cache/") and rel not in wanted:
+            f.unlink()
+    for d in sorted((d for d in out.rglob("*") if d.is_dir() and not d.relative_to(out).as_posix().startswith("cache")),
+                    key=lambda d: -len(d.parts)):
+        if not any(d.iterdir()):
+            d.rmdir()
+    return len(wanted)
 
 
 def _read(ins: Inscription) -> str:
@@ -78,8 +134,8 @@ def _source(ins: Inscription) -> str:
 
 
 def tokens_of(ins: Inscription) -> int:
-    """The inscription's declared `tokens`, else an estimate of about four characters per token."""
-    return ins.tokens if ins.tokens is not None else max(1, len(_read(ins)) // 4)
+    """An estimate of the inscription's size: about four characters per token."""
+    return max(1, len(_read(ins)) // 4)
 
 
 def plan_budget(ws: Workspace, decisions: list[Decision]) -> tuple[set[str], list[str]]:
@@ -125,15 +181,11 @@ def agents_md_block(ws: Workspace, decisions: list[Decision], demoted: set[str] 
              "general to specific: "
              "when two parts conflict, the later one wins. To see exactly what applies to one file, run "
              "`stela resolve <file> --task <task>`.", ""]
-    if always:
-        lines += ["### Always", ""]
+    if always:   # an import, not a copy: Claude Code (through CLAUDE.md) and Copilot load each file on their own
+        lines += ["### Always", "", "Read these files before any task.", ""]
         for d in always:
-            body = demote(_read(d.ins)).splitlines()
-            if body and body[0].startswith("#"):
-                heading, body = body[0], body[1:]
-            else:
-                heading = f"#### {d.ins.title}"
-            lines += [heading, "", f"_Source: {_source(d.ins)}_", *body, ""]
+            lines.append(f"- **{d.ins.title}**: @{where(d.ins)} _({_source(d.ins)})_")
+        lines.append("")
     if scoped:
         lines += ["### For specific files", "",
                   "Before you edit a file that matches one of these patterns, read the linked guidance.", ""]
@@ -157,21 +209,22 @@ def agents_md_block(ws: Workspace, decisions: list[Decision], demoted: set[str] 
     if checks:
         lines += ["### Checks", "", "Run `stela check <files>` on the files you changed before you finish.", ""]
         for d in checks:
-            where = f" on `{', '.join(d.globs)}`" if d.globs else ""
-            lines.append(f"- **{d.ins.title}**{where}: `{d.ins.tool}` _({_source(d.ins)})_")
+            on = f" on `{', '.join(d.globs)}`" if d.globs else ""
+            lines.append(f"- **{d.ins.title}**{on}: `{d.ins.tool}` _({_source(d.ins)})_")
         lines.append("")
     lines.append(END)
     return "\n".join(lines) + "\n"
 
 
-def write_agents_md(path: Path, block: str) -> None:
+def write_agents_md(path: Path, block: str) -> bool:
+    """Put `block` between the markers in `path`, keeping everything else. True if the file changed."""
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     if BEGIN in text and END in text:
         head, rest = text.split(BEGIN, 1)
         text = head + block.rstrip("\n") + rest.split(END, 1)[1]
     else:
         text = (text.rstrip("\n") + "\n\n" if text.strip() else "") + block
-    path.write_text(text, encoding="utf-8")
+    return _write(path, text)
 
 
 IMPORT_RE = re.compile(r"(^|\s)@(\./)?AGENTS\.md\b", re.M)
@@ -184,8 +237,7 @@ def ensure_claude_import(root: Path) -> bool:
     if IMPORT_RE.search(text):
         return False
     block = f"{BEGIN}\n<!-- {MARK}: Claude Code reads AGENTS.md through this import. -->\n@AGENTS.md\n{END}\n"
-    write_agents_md(path, block)
-    return True
+    return write_agents_md(path, block)
 
 
 def _rule_file(target: str, d: Decision, ws: Workspace) -> str:
@@ -193,13 +245,14 @@ def _rule_file(target: str, d: Decision, ws: Workspace) -> str:
     q = lambda v: json.dumps(v, ensure_ascii=False)  # a YAML double-quoted scalar: it cannot add a key
     if target == "claude":
         head = ["---", "paths:"] + [f"  - {q(g)}" for g in d.globs] + ["---"]
-    elif target == "copilot":
-        head = ["---", f"applyTo: {q(','.join(d.globs))}", "---"]
-    else:  # Cursor reads globs unquoted; manifests cannot put a line break in a glob (SPEC §3.7)
-        head = ["---", f"description: {q(ins.title)}", f"globs: {','.join(d.globs)}", "alwaysApply: false", "---"]
+    elif target == "copilot":   # comma-separated, so braces are expanded first
+        head = ["---", f"applyTo: {q(','.join(g for glob in d.globs for g in expand_braces(glob)))}", "---"]
+    else:  # Cursor reads globs unquoted and comma-separated; manifests cannot put a line break in a glob (SPEC §3.7)
+        globs = ",".join(g for glob in d.globs for g in expand_braces(glob))
+        head = ["---", f"description: {q(ins.title)}", f"globs: {globs}", "alwaysApply: false", "---"]
     body = [f"<!-- {MARK} from {_source(ins).replace('`', '')}. Do not edit. -->", ""]
-    if ins.load == "always" and ins.kind == "instructions":
-        body.append(_read(ins))
+    if _inlined(ins):   # a pointer, not a copy: the text exists once, in the stela or in .stela/
+        body.append(f"Before you edit this file, read `{_location(ws, ins)}`: {ins.title}.\n")
     else:
         body.append(f"Read `{_location(ws, ins)}` ({ins.title}) when it is relevant to this file.\n")
     return "\n".join(head + body)
@@ -218,9 +271,23 @@ def _skill_name(ins: Inscription) -> str:
     return name.group(1) if name else ins.id
 
 
-def render_skills(ws: Workspace, decisions: list[Decision], targets: list[str]) -> tuple[list[str], dict[str, str]]:
-    """Copy every skill that is not excluded into the skill folders agents discover (SPEC §9). Returns the
-    folders written and, per ref, its SKILL.md under .agents/skills. Warnings go to ws.warnings."""
+def _same_tree(src: Path, dest: Path, extra: dict[str, str]) -> bool:
+    """Whether `dest` holds exactly the files of `src`, plus `extra` (relative path -> text)."""
+    if not dest.is_dir():
+        return False
+    files = lambda root: {f.relative_to(root).as_posix(): f for f in root.rglob("*") if f.is_file()}
+    have, want = files(dest), files(src)
+    if set(have) != set(want) | set(extra):
+        return False
+    return (all(have[k].read_bytes() == f.read_bytes() for k, f in want.items())
+            and all(have[k].read_text(encoding="utf-8", errors="replace") == v for k, v in extra.items()))
+
+
+def render_skills(ws: Workspace, decisions: list[Decision], agents: list[str],
+                  write: bool = True) -> tuple[list[str], dict[str, str]]:
+    """Copy every skill that is not excluded into the skill folders agents discover (SPEC §9). Returns what
+    changed ("wrote …" and "removed …") and, per ref, its SKILL.md under .agents/skills; with `write` false,
+    only the paths. Warnings go to ws.warnings."""
     skills = [d for d in decisions if d.ins.kind == "skill" and d.status != "excluded"
               and (d.ins.abspath / "SKILL.md").is_file()]
     written: list[str] = []
@@ -228,7 +295,7 @@ def render_skills(ws: Workspace, decisions: list[Decision], targets: list[str]) 
     for target, sub in SKILL_DIRS.items():
         folder = ws.root / sub
         keep: set[str] = set()
-        for d in skills if target in targets else []:
+        for d in skills if target in agents else []:
             name = _skill_name(d.ins)
             dest = folder / name
             if not SKILL_NAME_RE.match(name):
@@ -238,26 +305,65 @@ def render_skills(ws: Workspace, decisions: list[Decision], targets: list[str]) 
                 ws.warnings.append(f"{d.ins.ref}: another skill is already named {name!r}; not copied to {sub}")
                 continue
             keep.add(name)
-            if dest.resolve() != d.ins.abspath.resolve():  # a workspace skill may already live there
+            if write and dest.resolve() != d.ins.abspath.resolve():  # a workspace skill may already live there
                 if dest.exists() and not (dest / SKILL_MARK).is_file():
                     ws.warnings.append(f"{sub}/{name} exists and was not written by Stela; {d.ins.ref} is not "
                                        "copied there")
                     continue
-                shutil.rmtree(dest, ignore_errors=True)
-                shutil.copytree(d.ins.abspath, dest)
-                (dest / SKILL_MARK).write_text(f"{MARK} from {d.ins.ref}. Do not edit: the folder is rewritten.\n")
-                written.append(f"{sub}/{name}/")
+                marker = f"{MARK} from {d.ins.ref}. Do not edit: the folder is rewritten.\n"
+                if not _same_tree(d.ins.abspath, dest, {SKILL_MARK: marker}):
+                    shutil.rmtree(dest, ignore_errors=True)
+                    shutil.copytree(d.ins.abspath, dest)
+                    (dest / SKILL_MARK).write_text(marker)
+                    written.append(f"wrote {sub}/{name}/")
             if target == "agents-md":
                 paths[d.ins.ref] = f"{sub}/{name}/SKILL.md"
-        if folder.is_dir():
+        if write and folder.is_dir():
             for old in folder.iterdir():
                 if old.is_dir() and old.name not in keep and (old / SKILL_MARK).is_file():
                     shutil.rmtree(old)
+                    written.append(f"removed {sub}/{old.name}/")
     return written, paths
 
 
-def sync(ws: Workspace, targets: list[str] | None = None, frozen: bool = False) -> list[str]:
-    """Resolve, materialize .stela/, write the agent files and stela.lock. Warnings go to ws.warnings."""
+def _delivery(ws: Workspace, decisions: list[Decision], write_skills: bool):
+    """What delivery writes (SPEC §9): the skill folders (written, or with `write_skills` false only located), the
+    AGENTS.md block (None without agents-md), and the rule files, (target, file name) -> text."""
+    agents = ws.agents
+    skill_dirs, locations = render_skills(ws, decisions, agents, write=write_skills)
+    scoped = [d for d in decisions if d.status == "scoped" and d.ins.kind != "check"]
+    block = None
+    if "agents-md" in agents:
+        demoted, notes = plan_budget(ws, decisions)
+        if write_skills:
+            ws.warnings.extend(notes)
+        block = agents_md_block(ws, decisions, demoted, locations)
+    rules = {(t, _rule_name(t, d.ins)): _rule_file(t, d, ws) for t in TARGET_DIRS if t in agents for d in scoped}
+    return skill_dirs, block, rules
+
+
+def install(ws: Workspace) -> list[str]:
+    """Rebuild .stela/ from stela.lock, like `npm ci`. Never writes stela.lock or a committed file, so it is safe
+    where dependencies may not be installed yet: session-start hooks and setup steps (SPEC §8). Returns how
+    stela.lock differs from what resolution finds now; empty when they match."""
+    res = resolve(ws)
+    if res.errors:
+        raise StelaError("\n".join(res.errors))
+    old, new = _current_lock(ws), render_lock(ws)
+    locked, found = lock_entries(old or "") or {}, lock_entries(new) or {}
+    # Content that changed under the version or commit the lock names is not what was reviewed: leave it out.
+    tampered = {sid for sid, e in found.items() if sid in locked and e.get("digest") != locked[sid].get("digest")
+                and e.get("version") == locked[sid].get("version") and e.get("commit") == locked[sid].get("commit")}
+    _, block, rules = _delivery(ws, res.decisions, write_skills=False)
+    ws.installed = materialize(ws, ([block] if block else []) + list(rules.values()), tampered)
+    problems = [] if old == new else lock_changes(old, new, ws.deps)
+    return problems + [f"{sid}: not installed, because its content differs from stela.lock" for sid in sorted(tampered)]
+
+
+def sync(ws: Workspace, frozen: bool = False) -> list[str]:
+    """Resolve, write the agent files and stela.lock, and copy into .stela/ what they point to. Returns what changed
+    in committed files, one "wrote <path>" or "removed <path>" each; empty when everything was up to date.
+    Warnings go to ws.warnings."""
     res = resolve(ws)
     if res.errors:
         raise StelaError("\n".join(res.errors))
@@ -269,58 +375,38 @@ def sync(ws: Workspace, targets: list[str] | None = None, frozen: bool = False) 
                          + "\nrun `stela sync` (or `stela update`) and commit stela.lock")
     now = lock_entries(lock_text) or {}
     for sid, e in (lock_entries(old or "") or {}).items():
-        if e.get("source") in ("dependency", "overlay") and sid not in now and sid not in ws.deps:
+        if "version" in e and sid not in now and sid not in ws.deps:
             ws.warnings.append(f"{sid} {e.get('version', '')}".rstrip() + " was in stela.lock, but it is not "
                                "installed now, so its guidance was removed. If that is not what you want, "
                                "install dependencies and run `stela sync` again.")
-    targets = targets or ws.targets
-    materialize(ws)
-    skill_dirs, skill_paths = render_skills(ws, res.decisions, targets)
+    skill_dirs, block, rules = _delivery(ws, res.decisions, write_skills=True)
+    materialize(ws, ([block] if block else []) + list(rules.values()))
     written = []
-    if "agents-md" in targets:
-        demoted, notes = plan_budget(ws, res.decisions)
-        ws.warnings.extend(notes)
-        write_agents_md(ws.root / "AGENTS.md", agents_md_block(ws, res.decisions, demoted, skill_paths))
-        written.append("AGENTS.md")
-        if "claude" in targets and ensure_claude_import(ws.root):
-            written.append("CLAUDE.md")
-    scoped = [d for d in res.decisions if d.status == "scoped" and d.ins.kind != "check"]
+    agents = ws.agents
+    if block is not None:
+        if write_agents_md(ws.root / "AGENTS.md", block):
+            written.append("wrote AGENTS.md")
+        if "claude" in agents and ensure_claude_import(ws.root):
+            written.append("wrote CLAUDE.md")
     for target, sub in TARGET_DIRS.items():
         folder = ws.root / sub
         keep = set()
-        if target in targets:
-            for d in scoped:
-                name = f"stela-{slug(d.ins.ref).lower()}{TARGET_SUFFIX[target]}"
-                folder.mkdir(parents=True, exist_ok=True)
-                (folder / name).write_text(_rule_file(target, d, ws), encoding="utf-8")
+        for (t, name), text in rules.items():
+            if t == target:
+                if _write(folder / name, text):
+                    written.append(f"wrote {sub}/{name}")
                 keep.add(name)
-                written.append(f"{sub}/{name}")
         if folder.is_dir():
-            for old in folder.glob("stela-*"):
-                if old.name not in keep and MARK in old.read_text(encoding="utf-8", errors="replace"):
-                    old.unlink()
+            for stale in sorted(folder.glob("stela-*")):
+                if stale.name not in keep and MARK in stale.read_text(encoding="utf-8", errors="replace"):
+                    stale.unlink()
+                    written.append(f"removed {sub}/{stale.name}")
     written += skill_dirs
-    (ws.root / "stela.lock").write_text(lock_text, encoding="utf-8")
-    written.append("stela.lock")
+    if _write(ws.root / "stela.lock", lock_text):
+        written.append("wrote stela.lock")
+        if old:   # say what moved, such as a repository that `stela update` took to a new commit
+            written += [f"  {line}" for line in lock_changes(old, lock_text, ws.deps)]
     return written
-
-
-def install(ws: Workspace) -> list[str]:
-    """Rebuild .stela/ from stela.lock, like `npm ci`. Never writes stela.lock or a generated agent file, so it
-    is safe where dependencies may not be installed yet: session-start hooks and cloud setup steps (SPEC §8).
-    Returns how stela.lock differs from what resolution finds now; empty when they match."""
-    res = resolve(ws)
-    if res.errors:
-        raise StelaError("\n".join(res.errors))
-    old, new = _current_lock(ws), render_lock(ws)
-    locked, found = lock_entries(old or "") or {}, lock_entries(new) or {}
-    # Content that changed under the version or commit the lock names is not what was reviewed: leave it out.
-    tampered = {sid for sid, e in found.items() if sid in locked and e.get("digest") != locked[sid].get("digest")
-                and e.get("version") == locked[sid].get("version") and e.get("commit") == locked[sid].get("commit")}
-    if not ws.vendor:  # with vendor = true, .stela/ is committed: leave it alone
-        materialize(ws, tampered)
-    problems = [] if old == new else lock_changes(old, new, ws.deps)
-    return problems + [f"{sid}: not installed, because its content differs from stela.lock" for sid in sorted(tampered)]
 
 
 def eval_context(stela: Stela, covers: list[str]) -> str:

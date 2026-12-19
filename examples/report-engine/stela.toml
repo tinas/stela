@@ -1,10 +1,11 @@
 #:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
 [stela]
-spec = "0.1"
+spec = "0.2"
 id = "pkg:github/acme/report-engine"
 
 [[use]]
-path = "../acme-org-stela"
+from = "../shared/community-guides"
 
-[[overlay]]
-path = "../overlays"
+[[use]]
+from = "../shared/org-stela"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]

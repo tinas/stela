@@ -10,7 +10,7 @@ A good report says what a stela, a manifest or a workspace can make happen that 
 
 ## What is in scope
 
-- **The specification**: any rule in [SPEC.md](SPEC.md) that lets a stela run code, read or write outside itself, reach an agent without the workspace's trust, hide text from review, or change guidance without a change to `stela.lock`.
+- **The specification**: any rule in [SPEC.md](SPEC.md) that lets a stela run code, read or write outside itself, reach an agent without the workspace declaring it, hide text from review, or change guidance without a change to `stela.lock`.
 - **The reference resolver** in `impl/python`, and its command line.
 - **The GitHub Action** in `action.yml`.
 

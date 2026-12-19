@@ -1,0 +1,32 @@
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+# A Vue dashboard. Every dashboard's stela.toml is this file: only the id, and any notes of its own, differ.
+# Sources are read in order and the later one wins a conflict: what others wrote first, Acme's own last.
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/campaign-dashboard"
+
+[[use]]
+from = "pkg:npm/@acme/*"                  # Acme's npm packages ship guidance for the version installed
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+[[use]]
+from = "../../shared/community-guides"  # in a real repository: from = "pkg:github/acme/community-guides@v1.0.0"
+
+[[use]]
+from = "../../shared/org-stela"           # from = "pkg:github/acme/org-stela@v3.1.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+[[use]]
+from = "../../shared/frontend-stela"      # from = "pkg:github/acme/frontend-stela@v1.2.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+# Notes about this dashboard only. They come last, so they win a conflict.
+[[inscription]]
+path = "docs/agents/module-architecture.md"
+description = "Feature module layout under src/modules"
+when.paths = ["src/modules/**"]
+
+[[inscription]]
+path = "docs/agents/query-conventions.md"
+description = "How this app wraps TanStack Query"
+when.imports = ["pkg:npm/@tanstack/vue-query"]

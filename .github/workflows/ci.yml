@@ -23,30 +23,33 @@ jobs:
         run: python -m unittest discover -s impl/python/tests -v
       - name: Example lock files are up to date
         run: |
-          for ws in examples/ui-app examples/campaign-service examples/report-engine; do
+          for ws in examples/services/campaign-service examples/services/billing-service examples/dashboards/campaign-dashboard examples/dashboards/billing-dashboard examples/report-engine; do
             bin/stela lock --check --root "$ws"
           done
       - name: The documented outputs are real
         run: python scripts/check_docs.py
       - name: Evals pass with the example agent
         run: |
-          bin/stela eval --root examples/ui-app/node_modules/@acme/ui-kit --agent "python3 $PWD/examples/agents/naive-agent.py"
-          bin/stela eval --root examples/acme-backend-stela --agent "python3 $PWD/examples/agents/naive-agent.py"
+          bin/stela eval --root examples/dashboards/campaign-dashboard/node_modules/@acme/ui-kit --agent "python3 $PWD/scripts/stand-in-agent.py"
+          bin/stela eval --root examples/shared/backend-stela --agent "python3 $PWD/scripts/stand-in-agent.py"
       - name: Example checks pass with real Semgrep, and catch a broken file
         run: |
           pip install semgrep
-          bin/stela check --root examples/ui-app src/modules/campaigns/campaign-filters.vue
-          bin/stela check --root examples/campaign-service src/main/java/com/acme/budget/BudgetService.java
-          bin/stela check --root examples/ui-app e2e/campaign-filters.spec.ts
-          printf '<AcSelect v-model="s" :options="c" />\n' > examples/ui-app/src/broken.vue
-          if bin/stela check --root examples/ui-app src/broken.vue; then echo "expected a failure"; exit 1; fi
-          printf 'test("t", async ({ page }) => { await page.waitForTimeout(500) })\n' > examples/ui-app/e2e/broken.spec.ts
-          if bin/stela check --root examples/ui-app e2e/broken.spec.ts; then echo "expected a failure"; exit 1; fi
+          app=examples/dashboards/campaign-dashboard
+          bin/stela check --root $app src/modules/campaigns/campaign-filters.vue
+          bin/stela check --root $app e2e/campaign-filters.spec.ts
+          bin/stela check --root examples/services/campaign-service src/main/java/com/acme/budget/BudgetService.java
+          bin/stela check --root examples/services/billing-service src/main/java/com/acme/billing/InvoiceService.java
+          printf '<AcSelect v-model="s" :options="c" />\n' > $app/src/broken.vue
+          if bin/stela check --root $app src/broken.vue; then echo "expected a failure"; exit 1; fi
+          printf 'test("t", async ({ page }) => { await page.waitForTimeout(500) })\n' > $app/e2e/broken.spec.ts
+          if bin/stela check --root $app e2e/broken.spec.ts; then echo "expected a failure"; exit 1; fi
       - name: The action works on an example workspace
         uses: ./
         with:
           root: examples/report-engine
       - name: Generated files are up to date
         run: |
-          for ws in examples/ui-app examples/campaign-service examples/report-engine; do bin/stela sync --frozen --quiet --root "$ws"; done
-          git diff --exit-code -- examples
+          for ws in examples/services/campaign-service examples/services/billing-service examples/dashboards/campaign-dashboard examples/dashboards/billing-dashboard examples/report-engine; do bin/stela sync --frozen --quiet --root "$ws"; done
+          git status --porcelain -- examples
+          test -z "$(git status --porcelain -- examples)"   # .stela/ is committed too: no change, no new file

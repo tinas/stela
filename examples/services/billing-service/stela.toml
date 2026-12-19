@@ -1,0 +1,21 @@
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+# A Spring Boot service. Every service's stela.toml is this file: only the id, any notes of its own, and a Maven build's SBOM differ.
+# Sources are read in order and the later one wins a conflict: what others wrote first, Acme's own last.
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/billing-service"
+
+[[use]]
+from = "../../shared/community-guides"  # in a real repository: from = "pkg:github/acme/community-guides@v1.0.0"
+
+[[use]]
+from = "../../shared/org-stela"           # from = "pkg:github/acme/org-stela@v3.1.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+[[use]]
+from = "../../shared/backend-stela"       # from = "pkg:github/acme/backend-stela@v2.3.0"
+checks.semgrep = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+
+# Maven has no lock file: the CycloneDX plugin writes the resolved dependencies here.
+[facts]
+sbom = ["target/bom.json"]

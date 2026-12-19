@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import functools
 import re
 import tomllib
@@ -9,17 +10,55 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
-SPEC_VERSIONS = {"0.1"}
+SPEC_VERSIONS = {"0.2"}
 CORE_KINDS = {"instructions", "skill", "check", "eval"}
 TASKS = {"feature", "fix", "refactor", "test", "review", "upgrade", "docs"}
-SOURCES = ("overlay", "dependency", "use", "workspace")
+SOURCES = ("workspace", "use", "package")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-TOP_KEYS = {"stela", "use", "overlay", "checks", "render", "facts", "trust", "labeler", "labels", "inscription"}
-ROOT_ONLY_KEYS = {"use", "overlay", "checks", "render", "facts", "trust", "labeler", "labels"}
-INSCRIPTION_KEYS = {"id", "kind", "path", "summary", "load", "tokens", "locked",
-                    "overrides", "when", "tool", "args", "covers"}
-WHEN_KEYS = {"paths", "langs", "tasks", "deps", "imported"}
-RENDER_TARGETS = ("agents-md", "claude", "copilot", "cursor")
+TOP_KEYS = {"stela", "use", "inscription", "label", "security", "facts", "render"}
+# How a repository reads guidance. Honored only where the stela is the workspace, and ignored, like npm's
+# devDependencies, when another repository uses it (SPEC §4.1).
+WORKSPACE_KEYS = {"use", "security", "facts", "render"}
+STELA_KEYS = {"spec", "id", "description"}
+USE_KEYS = {"from", "checks"}
+INSCRIPTION_KEYS = {"id", "kind", "path", "description", "load", "locked", "overrides", "when", "tool", "args",
+                    "covers"}
+WHEN_KEYS = {"paths", "tasks", "deps", "imports"}
+LABEL_KEYS = {"about", "value", "versions", "digest", "note"}
+RENDER_KEYS = {"agents", "budget", "demote"}
+AGENTS = ("agents-md", "claude", "copilot", "cursor")
+# purl types that name a git repository, which a resolver fetches at the tag or commit after `@` (SPEC §4)
+REPO_TYPES = {"github", "gitlab", "bitbucket", "generic"}
+REPO_HOSTS = {"github": "https://github.com", "gitlab": "https://gitlab.com", "bitbucket": "https://bitbucket.org"}
+GIT_SCHEMES = ("https://", "ssh://", "file://")
+# Tables of spec 0.1, with where their content went in spec 0.2.
+REMOVED_TABLES = {
+    "overlay": 'use the repository with [[use]] from = "pkg:github/<org>/<repo>@<tag>"; its stela.toml selects '
+               "each package with when.deps or when.imports and versions",
+    "trust": 'trust packages with [[use]] from = "pkg:npm/@acme/*", one entry each, and move signers to [security]',
+    "checks": "give the tools a source's checks may run as checks.<tool> = [...] on its [[use]] entry",
+    "labeler": 'use the labeler\'s repository with [[use]] from = "pkg:github/<org>/<repo>@<tag>"; its stela.toml '
+               "declares its [[label]] tables",
+    "labels": "move block to [security]",
+}
+# Keys that drafts of spec 0.2 had, with what replaced them: an error that says how to update.
+MOVED = {
+    "[stela]": {"version": "remove it: a repository's version is the tag in its [[use]] from, and a package's is "
+                           "the installed version",
+                "describes": 'guidance about a package is an ordinary stela: select the package in each inscription '
+                             'with when.deps or when.imports = [{ purl = "…", versions = "…" }]',
+                "versions": 'give the versions in when.deps or when.imports = [{ purl = "…", versions = "…" }]',
+                "overlays": "list the guidance as [[inscription]] tables of this stela, or each folder as its own "
+                            "[[use]] from"},
+    "[[inscription]]": {"summary": "write description", "tokens": "remove it: the resolver estimates the size"},
+    "when": {"langs": 'list the files in when.paths, such as when.paths = ["**/*.vue"]',
+             "imported": 'write when.imports = ["<the package\'s purl>"]'},
+    "[[use]]": {"git": 'write from = "pkg:github/<org>/<repo>@<tag>"', "rev": "write the tag after @ in from",
+                "path": 'write from = "./<folder>" or from = "../<folder>"',
+                "packages": 'write from = "pkg:npm/@acme/*", one [[use]] entry for each'},
+    "[render]": {"targets": "write agents", "vendor": "remove it: .stela/ is never committed, and holds only what the agent files name"},
+    "[[label]]": {"stela": "write about"},
+}
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 # Characters an agent reads but a reviewer does not see (SPEC §10.7): Unicode tags, bidirectional controls and
 # invisible characters. ZWJ and ZWNJ (U+200C, U+200D) are left out: scripts and emoji need them.
@@ -29,6 +68,19 @@ HIDDEN_RE = re.compile("[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u206
 
 class StelaError(Exception):
     """A manifest or resolution error the user has to fix."""
+
+
+def unknown_keys(found, allowed: set[str], moved: dict[str, str] | None = None) -> str:
+    """`descripton (did you mean description?), summary (write description)` for the keys in `found` that are
+    not `allowed`, or ""."""
+    out = []
+    for key in sorted(set(found) - allowed):
+        if moved and key in moved:
+            out.append(f"{key} ({moved[key]})")
+            continue
+        close = difflib.get_close_matches(key, sorted(allowed), n=1, cutoff=0.6)
+        out.append(f"{key} (did you mean {close[0]}?)" if close else key)
+    return ", ".join(out)
 
 
 # ------------------------------------------------------------------ purl
@@ -54,6 +106,15 @@ def split_purl(value: str) -> tuple[str, str | None]:
 
 def normalize_purl(value: str) -> str:
     return split_purl(value)[0]
+
+
+def purl_qualifiers(value: str) -> dict[str, str]:
+    """The qualifiers of a purl (`?repository_url=…&vcs_url=…`), keys in lower case, values decoded."""
+    rest = value[4:].split("#", 1)[0]
+    if "?" not in rest:
+        return {}
+    pairs = (pair.partition("=") for pair in rest.split("?", 1)[1].split("&") if pair)
+    return {k.lower(): unquote(v) for k, _, v in pairs}
 
 
 def short_name(purl: str) -> str:
@@ -210,32 +271,25 @@ def glob_match(glob: str, path: str) -> bool:
     return bool(glob_regex(glob).match(path))
 
 
-# ------------------------------------------------------------------ languages (Appendix A)
+# ------------------------------------------------------------------ languages (for reading imports, Appendix B)
 
 LANG_EXTS: dict[str, list[str]] = {
-    "c": [".c", ".h"], "cpp": [".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx"], "csharp": [".cs"],
-    "css": [".css", ".scss", ".sass", ".less"], "go": [".go"], "html": [".html", ".htm"],
-    "dart": [".dart"], "java": [".java"], "js": [".js", ".mjs", ".cjs", ".jsx"], "kotlin": [".kt", ".kts"],
-    "markdown": [".md", ".mdx"], "php": [".php"], "python": [".py", ".pyi"], "ruby": [".rb"],
-    "rust": [".rs"], "scala": [".scala"], "sql": [".sql"], "swift": [".swift"],
-    "ts": [".ts", ".mts", ".cts", ".tsx"], "vue": [".vue"], "svelte": [".svelte"],
-    "yaml": [".yml", ".yaml"],
+    "c": [".c", ".h"], "cpp": [".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx"], "dart": [".dart"], "go": [".go"],
+    "java": [".java"], "js": [".js", ".mjs", ".cjs", ".jsx"], "kotlin": [".kt", ".kts"], "python": [".py", ".pyi"],
+    "rust": [".rs"], "scala": [".scala"], "ts": [".ts", ".mts", ".cts", ".tsx"], "vue": [".vue"],
+    "svelte": [".svelte"],
 }
 EXT_LANG = {ext: lang for lang, exts in LANG_EXTS.items() for ext in exts}
 
 
 def langs_for(path: str) -> set[str]:
+    """The languages whose import syntax a file may use, by its extension. Not part of the manifest: `when`
+    selects files by `paths`. A `.vue` or `.svelte` file imports like TypeScript."""
     ext = PurePosixPath(path).suffix.lower()
     langs = {EXT_LANG[ext]} if ext in EXT_LANG else set()
     if ext in (".vue", ".svelte"):
         langs.add("ts")
     return langs
-
-
-def lang_globs(langs: list[str]) -> list[str]:
-    """Globs for files of these langs. `.vue` and `.svelte` files are also `ts` (Appendix A)."""
-    exts = [ext for lang in langs for ext in LANG_EXTS.get(lang, []) + ([".vue", ".svelte"] if lang == "ts" else [])]
-    return [f"**/*{ext}" for ext in dict.fromkeys(exts)]
 
 
 # ------------------------------------------------------------------ manifest model (SPEC §3)
@@ -244,16 +298,14 @@ def lang_globs(langs: list[str]) -> list[str]:
 class DepSelector:
     purl: str
     versions: str = "*"
-    scope: str = "workspace"
 
 
 @dataclass
 class When:
     paths: list[str] = field(default_factory=list)
-    langs: list[str] = field(default_factory=list)
     tasks: list[str] = field(default_factory=list)
     deps: list[DepSelector] = field(default_factory=list)
-    imported: bool = False
+    imports: list[DepSelector] = field(default_factory=list)
 
 
 @dataclass
@@ -261,9 +313,8 @@ class Inscription:
     id: str
     kind: str
     path: str
-    summary: str = ""
-    load: str = "on-demand"
-    tokens: int | None = None
+    description: str = ""
+    load: str = "always"
     locked: bool = False
     overrides: list[str] = field(default_factory=list)
     when: When = field(default_factory=When)
@@ -284,7 +335,7 @@ class Inscription:
 
     @property
     def title(self) -> str:
-        return self.summary or self.id
+        return self.description or self.id
 
 
 @dataclass
@@ -293,32 +344,26 @@ class Stela:
     spec: str
     root: Path
     manifest_path: Path
-    source: str
-    version: str | None = None
+    source: str               # workspace | use | package (SPEC §3.1)
     description: str = ""
-    describes: str | None = None
-    versions: str = "*"
-    uses: list[dict] = field(default_factory=list)
-    overlays: list[dict] = field(default_factory=list)
-    checks_allow: dict[str, list[str]] = field(default_factory=dict)  # [checks.allow]: tool -> its arguments
-    trust_packages: list[str] = field(default_factory=list)  # [trust] packages: purl patterns whose stelas are read
-    trust_signers: str | None = None  # [trust] signers: an SSH allowed-signers file for git sources
-    labelers: list[dict] = field(default_factory=list)       # [[labeler]]
-    labels_block: list[str] = field(default_factory=lambda: ["suspicious"])  # [labels] block
+    version: str | None = None  # set by the resolver: the tag a repository is used at, or the installed version
+    uses: list[dict] = field(default_factory=list)  # [[use]] entries, each with from and checks
+    signers: str | None = None  # [security] signers: an SSH allowed-signers file for repositories
+    labels_block: list[str] = field(default_factory=lambda: ["suspicious"])  # [security] block
+    allow: dict[str, list[str]] = field(default_factory=dict)  # checks of the [[use]] entry that brought this stela
+    declared_labels: list[dict] = field(default_factory=list)  # [[label]]: what this stela says about others
     labels: list[tuple[str, str, str]] = field(default_factory=list)  # (value, labeler, note) applied to this stela
-    tables: set[str] = field(default_factory=set)            # the top-level keys the manifest has
-    render_targets: list[str] = field(default_factory=lambda: ["agents-md"])
-    render_vendor: bool = False
+    render_agents: list[str] = field(default_factory=lambda: list(AGENTS))  # every agent
     render_budget: int = 4000   # [render] budget: tokens of global always content before a warning
     render_demote: bool = False  # [render] demote: over budget, turn the least specific inlined content into pointers
-    facts_sbom: list[str] | None = None  # [facts] sbom: CycloneDX files to read deps from; None = defaults
-    git: dict = field(default_factory=dict)  # {"git": url, "rev": requested, "commit": resolved} when fetched with git
+    facts_sbom: list[str] = field(default_factory=list)  # [facts] sbom: CycloneDX files to read deps from
+    via: str = ""             # the [[use]] from that brought this stela, for stela.lock
+    commit: str = ""          # for a repository: the commit its tag resolved to
     inscriptions: list[Inscription] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     origin: str = ""
     rank: int = 0
     order: int = 0
-    subdir: str = ""
 
     def get(self, ins_id: str) -> Inscription | None:
         return next((i for i in self.inscriptions if i.id == ins_id), None)
@@ -333,10 +378,15 @@ def _strs(value, where: str) -> list[str]:
 
 
 def _line(value, where: str) -> str:
-    """A one-line string, such as a summary: no line breaks or other control characters."""
+    """A one-line string, such as a description: no line breaks or other control characters."""
     if not isinstance(value, str) or CONTROL_RE.search(value):
         raise StelaError(f"{where} must be one line of text")
     return value
+
+
+def _table(key: str, many: bool) -> str:
+    """A table as it is written: `[[use]]` for an array of tables, `[render]` for one."""
+    return f"[[{key}]]" if many else f"[{key}]"
 
 
 def links_outside(root: Path, directory: Path) -> Path | None:
@@ -353,9 +403,9 @@ def find_hidden(text: str) -> tuple[int, str] | None:
 
 def hidden_text(ins: "Inscription") -> str:
     """Where the text an agent reads from `ins` has a hidden character (SPEC §10.7), or ""."""
-    found = find_hidden(ins.summary)
+    found = find_hidden(ins.description)
     if found:
-        return f"hidden character {found[1]} in its summary"
+        return f"hidden character {found[1]} in its description"
     if ins.kind == "instructions":
         files = [ins.abspath]
     elif ins.kind == "skill":
@@ -381,11 +431,32 @@ def _inside(root: Path, rel: str) -> bool:
         return False
 
 
-def _unversioned(purl: str, where: str) -> str:
-    base, version = split_purl(purl)
-    if version:
-        raise StelaError(f"{where}.when.deps: {purl!r} carries a version; use versions = \"…\" instead")
-    return base
+def _selectors(raw, where: str) -> list[DepSelector]:
+    """when.deps or when.imports: purls without a version, or { purl, versions }."""
+    out = []
+    for d in _list(raw, where):
+        if isinstance(d, dict) and "scope" in d:
+            raise StelaError(f'{where}: scope is gone; a file that imports the package is when.imports = ["<purl>"]')
+        if isinstance(d, str):
+            purl, versions = d, "*"
+        elif isinstance(d, dict) and "purl" in d and not set(d) - {"purl", "versions"}:
+            purl, versions = d["purl"], d.get("versions", "*")
+            parse_vers(versions)
+        else:
+            raise StelaError(f"{where} entries are purls, or {{ purl, versions }}")
+        base, version = split_purl(purl)
+        if version:
+            raise StelaError(f'{where}: {purl!r} carries a version; write {{ purl = "{base}", versions = "…" }}')
+        out.append(DepSelector(base, versions))
+    return out
+
+
+def _list(value, where: str) -> list:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise StelaError(f"{where} must be an array")
+    return value
 
 
 def _parse_when(raw, where: str) -> When:
@@ -393,38 +464,136 @@ def _parse_when(raw, where: str) -> When:
         return When()
     if not isinstance(raw, dict):
         raise StelaError(f"{where}.when must be a table")
-    unknown = set(raw) - WHEN_KEYS
+    unknown = unknown_keys(raw, WHEN_KEYS, MOVED["when"])
     if unknown:
-        raise StelaError(f"{where}.when has unknown keys: {', '.join(sorted(unknown))}")
-    deps = []
-    for d in raw.get("deps", []) or []:
-        if isinstance(d, str):
-            deps.append(DepSelector(_unversioned(d, where)))
-        elif isinstance(d, dict) and "purl" in d:
-            scope = d.get("scope", "workspace")
-            if scope not in ("workspace", "import"):
-                raise StelaError(f"{where}.when.deps scope must be 'workspace' or 'import'")
-            versions = d.get("versions", "*")
-            parse_vers(versions)
-            deps.append(DepSelector(_unversioned(d["purl"], where), versions, scope))
-        else:
-            raise StelaError(f"{where}.when.deps entries must be purl strings or {{ purl, versions?, scope? }}")
-    for lang in raw.get("langs", []) or []:
-        if lang not in LANG_EXTS:
-            raise StelaError(f"{where}.when.langs: unknown language {lang!r} (SPEC Appendix A)")
+        raise StelaError(f"{where}.when has unknown keys: {unknown}")
     for t in raw.get("tasks", []) or []:
         if t not in TASKS and "." not in t:
-            raise StelaError(f"{where}.when.tasks: unknown task {t!r} (extension tasks must contain a dot)")
-    imported = raw.get("imported", False)
-    if not isinstance(imported, bool):
-        raise StelaError(f"{where}.when.imported must be a boolean")
+            raise StelaError(f"{where}.when.tasks: unknown task {t!r}: the tasks are {', '.join(sorted(TASKS))}, or an "
+                             "extension task that contains a dot")
     paths = [_line(g, f"{where}.when.paths entry") for g in _strs(raw.get("paths"), f"{where}.when.paths")]
-    return When(paths, _strs(raw.get("langs"), f"{where}.when.langs"),
-                _strs(raw.get("tasks"), f"{where}.when.tasks"), deps, imported)
+    return When(paths, _strs(raw.get("tasks"), f"{where}.when.tasks"),
+                _selectors(raw.get("deps"), f"{where}.when.deps"),
+                _selectors(raw.get("imports"), f"{where}.when.imports"))
+
+
+def _use_entry(loc, where: str) -> dict:
+    """One [[use]] entry: `from` names a repository at a tag (a purl with @), installed packages (a purl, or a
+    prefix ending in `*`), or a folder (./ or ../); `checks` gives the commands its checks may run (SPEC §4)."""
+    if not isinstance(loc, dict):
+        raise StelaError(f"{where} must be a table")
+    unknown = unknown_keys(loc, USE_KEYS, MOVED["[[use]]"])
+    if unknown:
+        raise StelaError(f"{where} has unknown keys: {unknown}")
+    src = loc.get("from")
+    example = ('a purl, such as from = "pkg:github/acme/org-stela@v1.0.0" or from = "pkg:npm/@acme/*", or a folder, '
+               'such as from = "../org-stela"')
+    if not isinstance(src, str) or not src or CONTROL_RE.search(src):
+        raise StelaError(f"{where} needs from: {example}")
+    out: dict = {"from": src, "checks": {}}
+    if src.startswith("pkg:"):
+        base, version = split_purl(src)
+        type_ = base[4:].split("/", 1)[0]
+        quals = purl_qualifiers(src)
+        if type_ in REPO_TYPES:
+            if not version:
+                raise StelaError(f'{where}: {src} needs the tag or commit to read, after @: from = "{base}@v1.0.0"')
+            if version.startswith("-") or "*" in base:
+                raise StelaError(f"{where}: {src} is not a repository at a tag or commit")
+            if "vcs_url" in quals:
+                url = quals["vcs_url"].removeprefix("git+")
+            elif "repository_url" in quals:
+                url = quals["repository_url"].rstrip("/") + "/" + base.split("/", 1)[1]
+            elif type_ in REPO_HOSTS:
+                url = f"{REPO_HOSTS[type_]}/{base.split('/', 1)[1]}"
+            else:
+                raise StelaError(f"{where}: {src}: a pkg:generic repository needs its address, such as "
+                                 "?vcs_url=git+https://git.example.com/org/repo.git")
+            if not url.startswith(GIT_SCHEMES) or CONTROL_RE.search(url):   # never ext::, which runs commands
+                raise StelaError(f"{where}: {src}: a repository is read over https, ssh or file, not {url!r}")
+            out.update(kind="repo", base=base, rev=version, url=url)
+        else:
+            if version:
+                raise StelaError(f"{where}: {src}: a package's version is the one installed; write {base}, "
+                                 "without @" + version)
+            if quals:
+                raise StelaError(f"{where}: {src}: only a repository's purl takes qualifiers")
+            out.update(kind="packages", pattern=base)
+    elif src.startswith(("./", "../")):
+        out.update(kind="path", path=src)
+    else:
+        raise StelaError(f"{where}: from = {src!r} is neither a purl nor a folder: write {example}")
+    checks = loc.get("checks", {})
+    if not isinstance(checks, dict):
+        raise StelaError(f"{where}: checks maps each tool to the arguments it runs with")
+    for tool, args in checks.items():
+        if "/" in tool or "\\" in tool:
+            raise StelaError(f"{where}: checks.{tool} must be a bare executable name")
+        out["checks"][tool] = _strs(args, f"{where}: checks.{tool}")
+    return out
+
+
+def _label(raw, where: str) -> dict:
+    """One [[label]]: what a labeler says about a stela (SPEC §10.4)."""
+    if not isinstance(raw, dict):
+        raise StelaError(f"{where} must be a table")
+    unknown = unknown_keys(raw, LABEL_KEYS, MOVED["[[label]]"])
+    if unknown:
+        raise StelaError(f"{where} has unknown keys: {unknown}")
+    if not isinstance(raw.get("about"), str) or not isinstance(raw.get("value"), str):
+        raise StelaError(f"{where} needs about (a stela id) and value")
+    parse_vers(raw.get("versions", "*"))
+    for k in ("value", "note", "digest"):
+        if k in raw:
+            _line(raw[k], f"{where}: {k}")
+    return {**raw, "about": normalize_purl(raw["about"])}
+
+
+def default_id(path: str) -> str:
+    """An inscription's id when it gives none: its file or directory name, without extensions."""
+    name = PurePosixPath(path.rstrip("/")).name.split(".")[0].lower()
+    return re.sub(r"[^a-z0-9]+", "-", name).strip("-")
+
+
+def _workspace_tables(s: Stela, data: dict, where: str) -> None:
+    """[[use]], [security], [facts] and [render]: how this stela's own repository reads guidance (SPEC §4)."""
+    s.uses = [_use_entry(loc, f"{where}: [[use]] #{n + 1}") for n, loc in enumerate(_list(data.get("use"), "[[use]]"))]
+    security = data.get("security") or {}
+    if not isinstance(security, dict) or set(security) - {"signers", "block"}:
+        raise StelaError(f"{where}: [security] takes signers and block")
+    if "signers" in security:
+        s.signers = _line(security["signers"], f"{where}: security.signers")
+    if "block" in security:
+        s.labels_block = _strs(security["block"], f"{where}: security.block")
+    render = data.get("render") or {}
+    if not isinstance(render, dict):
+        raise StelaError(f"{where}: [render] must be a table")
+    unknown = unknown_keys(render, RENDER_KEYS, MOVED["[render]"])
+    if unknown:
+        raise StelaError(f"{where}: [render] has unknown keys: {unknown}")
+    budget, demote = render.get("budget", 4000), render.get("demote", False)
+    if not isinstance(budget, int) or isinstance(budget, bool) or budget < 0:
+        raise StelaError(f"{where}: render.budget must be a number of tokens")
+    if not isinstance(demote, bool):
+        raise StelaError(f"{where}: render.demote must be true or false")
+    s.render_budget, s.render_demote = budget, demote
+    if "agents" in render:
+        agents = _strs(render["agents"], f"{where}: render.agents")
+        bad = [a for a in agents if a not in AGENTS]
+        if bad:
+            raise StelaError(f"{where}: render.agents: unknown {', '.join(bad)}; the agents are {', '.join(AGENTS)}")
+        s.render_agents = agents
+    facts = data.get("facts") or {}
+    if not isinstance(facts, dict) or set(facts) - {"sbom"}:
+        raise StelaError(f"{where}: [facts] takes only sbom")
+    s.facts_sbom = _strs(facts.get("sbom"), f"{where}: facts.sbom")
+    if any(p.startswith("/") or ".." in PurePosixPath(p).parts for p in s.facts_sbom):
+        raise StelaError(f"{where}: facts.sbom paths must stay inside the workspace")
 
 
 def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> Stela:
-    """Load and validate one stela.toml. `root` is the directory content paths are relative to."""
+    """Load and validate one stela.toml, as a stela of `source` (SPEC §3.1). `root` is the directory content
+    paths are relative to."""
     manifest_path = Path(manifest_path)
     root = Path(root or manifest_path.parent)
     try:
@@ -436,106 +605,75 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
     if not isinstance(head, dict):
         raise StelaError(f"{where}: missing [stela] table")
     spec = head.get("spec")
+    if spec is None:
+        raise StelaError(f"{where}: [stela] needs spec, the specification version it is written for: "
+                         f'spec = "{max(SPEC_VERSIONS)}"')
+    if not isinstance(spec, str):
+        raise StelaError(f'{where}: [stela] spec is a string: spec = "{max(SPEC_VERSIONS)}", in quotes')
     if spec not in SPEC_VERSIONS:
-        raise StelaError(f"{where}: unsupported spec {spec!r} (this resolver supports {', '.join(sorted(SPEC_VERSIONS))})")
-    describes = normalize_purl(head["describes"]) if "describes" in head else None
-    if source == "overlay" and not describes:
-        raise StelaError(f"{where}: an overlay stela needs [stela].describes")
-    raw_id = head.get("id") or describes
+        hint = ("; spec 0.2 folded [trust] and [[labeler]] into [[use]] from, and overlays into ordinary stelas, "
+                "see CHANGELOG.md"
+                if spec == "0.1" else "")
+        raise StelaError(f"{where}: unsupported spec {spec!r} (this resolver supports "
+                         f"{', '.join(sorted(SPEC_VERSIONS))}){hint}")
+    unknown = unknown_keys(head, STELA_KEYS, MOVED["[stela]"])
+    if unknown:
+        raise StelaError(f"{where}: [stela] has unknown keys: {unknown}")
+    for key in sorted(set(data) & set(REMOVED_TABLES)):
+        raise StelaError(f"{where}: {_table(key, isinstance(data[key], list))} is not part of spec 0.2: "
+                         f"{REMOVED_TABLES[key]}")
+    for key in sorted(set(data) - TOP_KEYS):   # an [[inscriptions]] typo would otherwise deliver nothing, quietly
+        close = difflib.get_close_matches(key, sorted(TOP_KEYS), n=1, cutoff=0.6)
+        raise StelaError(f"{where}: unknown table {_table(key, isinstance(data[key], list))}"
+                         + (f" (did you mean {_table(close[0], close[0] in ('use', 'inscription', 'label'))}?)"
+                            if close else "; a stela.toml has [stela], [[inscription]], [[use]], [[label]], "
+                            "[security], [facts] and [render]"))
+    raw_id = head.get("id")
     if not raw_id:
         raise StelaError(f"{where}: [stela].id is required")
-    versions = head.get("versions", "*")
-    parse_vers(versions)
+    if not isinstance(raw_id, str) or not raw_id.startswith("pkg:"):
+        raise StelaError(f"{where}: [stela] id is a package URL, not {raw_id!r}: pkg:github/<org>/<repository> "
+                         "for a repository, or the package's own purl for a library, such as pkg:npm/@acme/ui-kit")
     s = Stela(id=normalize_purl(raw_id), spec=spec, root=root, manifest_path=manifest_path, source=source,
-              version=head.get("version"), description=_line(head.get("description", ""), f"{where}: description"),
-              describes=describes,
-              versions=versions)
-    for key in sorted(set(data) - TOP_KEYS):
-        s.warnings.append(f"{where}: unknown top-level key {key!r} ignored")
-
-    def locations(key: str) -> list[dict]:
-        out = []
-        for loc in data.get(key, []) or []:
-            if not isinstance(loc, dict) or ("path" in loc) == ("git" in loc) or ("git" in loc and "rev" not in loc):
-                raise StelaError(f"{where}: each [[{key}]] needs either path, or git with rev")
-            for k in ("git", "rev", "path"):  # never read as an option of git (SPEC §10.6)
-                if k in loc and (not isinstance(loc[k], str) or not loc[k] or loc[k].startswith("-")
-                                 or CONTROL_RE.search(loc[k])):
-                    raise StelaError(f"{where}: [[{key}]] {k} = {loc[k]!r} is not a valid {k}")
-            out.append(loc)
-        return out
-
-    s.tables = set(data)
-    s.uses, s.overlays, s.labelers = locations("use"), locations("overlay"), locations("labeler")
-    checks = data.get("checks") or {}
-    allow = checks.get("allow", {}) if isinstance(checks, dict) else None
-    if not isinstance(allow, dict) or set(checks) - {"allow"}:
-        raise StelaError(f"{where}: [checks.allow] maps each tool to the arguments it runs with")
-    for tool, args in allow.items():
-        if "/" in tool or "\\" in tool:
-            raise StelaError(f"{where}: [checks.allow] {tool!r} must be a bare executable name")
-        s.checks_allow[tool] = _strs(args, f"{where} [checks.allow].{tool}")
-    trust = data.get("trust") or {}
-    if not isinstance(trust, dict) or set(trust) - {"packages", "signers"}:
-        raise StelaError(f"{where}: [trust] takes packages and signers")
-    s.trust_packages = [p if p.endswith("*") else normalize_purl(p)
-                        for p in _strs(trust.get("packages"), f"{where} [trust].packages")]
-    if not isinstance(trust.get("signers", ""), str):
-        raise StelaError(f"{where}: [trust].signers must be a path")
-    s.trust_signers = trust.get("signers")
-    labels = data.get("labels") or {}
-    if not isinstance(labels, dict) or set(labels) - {"block"}:
-        raise StelaError(f"{where}: [labels] takes only block")
-    if "block" in labels:
-        s.labels_block = _strs(labels["block"], f"{where} [labels].block")
-    vendor = (data.get("render") or {}).get("vendor", False)
-    if not isinstance(vendor, bool):
-        raise StelaError(f"{where}: [render].vendor must be true or false")
-    s.render_vendor = vendor
-    budget = (data.get("render") or {}).get("budget", 4000)
-    demote = (data.get("render") or {}).get("demote", False)
-    if not isinstance(budget, int) or isinstance(budget, bool) or budget < 0:
-        raise StelaError(f"{where}: [render].budget must be a number of tokens")
-    if not isinstance(demote, bool):
-        raise StelaError(f"{where}: [render].demote must be true or false")
-    s.render_budget, s.render_demote = budget, demote
-    targets = (data.get("render") or {}).get("targets")
-    if targets is not None:
-        targets = _strs(targets, f"{where} [render].targets")
-        bad = [t for t in targets if t not in RENDER_TARGETS]
-        if bad:
-            raise StelaError(f"{where}: unknown render target(s): {', '.join(bad)}")
-        s.render_targets = targets
-    facts = data.get("facts") or {}
-    if not isinstance(facts, dict) or set(facts) - {"sbom"}:
-        raise StelaError(f"{where}: [facts] takes only sbom")
-    if "sbom" in facts:
-        s.facts_sbom = _strs(facts["sbom"], f"{where} [facts].sbom")
-        if any(p.startswith("/") or ".." in PurePosixPath(p).parts for p in s.facts_sbom):
-            raise StelaError(f"{where}: [facts].sbom paths must stay inside the workspace")
+              description=_line(head.get("description", ""), f"{where}: description"))
+    # What a stela says about others: labels count only at the root of a [[use]] repository or folder.
+    if source == "use":
+        s.declared_labels = [_label(raw, f"{where}: [[label]] #{n + 1}")
+                             for n, raw in enumerate(_list(data.get("label"), "[[label]]"))]
+    # How its own repository reads guidance: honored only where it is the workspace (SPEC §4.1).
+    if source == "workspace":
+        _workspace_tables(s, data, where)
+    theirs = source == "package"   # a package's stela only adds: it cannot lock or override (SPEC §3.8)
 
     seen: set[str] = set()
-    for n, raw in enumerate(data.get("inscription", []) or []):
+    for n, raw in enumerate(_list(data.get("inscription"), "[[inscription]]")):
         w = f"{where} [[inscription]] #{n + 1}"
         if not isinstance(raw, dict):
             raise StelaError(f"{w}: must be a table")
-        unknown = set(raw) - INSCRIPTION_KEYS
+        unknown = unknown_keys(raw, INSCRIPTION_KEYS, MOVED["[[inscription]]"])
         if unknown:
-            raise StelaError(f"{w}: unknown keys: {', '.join(sorted(unknown))}")
-        ins_id, kind, path = raw.get("id"), raw.get("kind"), raw.get("path")
-        if not isinstance(ins_id, str) or not ID_RE.match(ins_id):
-            raise StelaError(f"{w}: id must match {ID_RE.pattern}")
-        w = f"{where} inscription {ins_id!r}"
-        if ins_id in seen:
-            raise StelaError(f"{w}: duplicate id")
-        seen.add(ins_id)
-        if kind not in CORE_KINDS and not (isinstance(kind, str) and "." in kind):
-            raise StelaError(f"{w}: unknown kind {kind!r}")
+            raise StelaError(f"{w}: unknown keys: {unknown}")
+        path = raw.get("path")
         if not isinstance(path, str) or not path or not _inside(root, path):
             raise StelaError(f"{w}: path must be a relative path inside the stela directory")
         target = root / path
         if not target.exists():
             raise StelaError(f"{w}: {path} does not exist")
+        ins_id = raw.get("id", default_id(path))   # default: the file or directory name
+        if not isinstance(ins_id, str) or not ID_RE.match(ins_id):
+            raise StelaError(f"{w}: id must match {ID_RE.pattern}" + ("" if "id" in raw else
+                             f"; {path} gives no usable id, so set one"))
+        w = f"{where} inscription {ins_id!r}"
+        if ins_id in seen:
+            raise StelaError(f"{w}: duplicate id" + ("" if "id" in raw else
+                             f" (taken from the name of {path}); set id on one of them"))
+        seen.add(ins_id)
+        kind = raw.get("kind", "skill" if target.is_dir() else "instructions")   # default: by what path is
+        if kind not in CORE_KINDS and not (isinstance(kind, str) and "." in kind):
+            raise StelaError(f"{w}: unknown kind {kind!r}")
+        for key, owner in (("tool", "check"), ("args", "check"), ("covers", "eval")):
+            if key in raw and kind != owner:
+                raise StelaError(f"{w}: {key} is only for kind = \"{owner}\"")
         if kind == "skill" and not (target / "SKILL.md").is_file():
             raise StelaError(f"{w}: a skill is a directory with a SKILL.md")
         if kind == "instructions" and not target.is_file():
@@ -543,7 +681,7 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
         escaping = links_outside(root, target) if target.is_dir() else None
         if escaping:
             raise StelaError(f"{w}: {escaping.relative_to(root)} links outside the stela directory")
-        load = raw.get("load", "on-demand")
+        load = raw.get("load", "always")
         if load not in ("always", "on-demand"):
             raise StelaError(f"{w}: load must be 'always' or 'on-demand'")
         tool = raw.get("tool")
@@ -553,28 +691,22 @@ def load_stela(manifest_path: Path, source: str, root: Path | None = None) -> St
         covers = _strs(raw.get("covers"), f"{w}.covers")
         if kind == "eval" and not covers:
             raise StelaError(f"{w}: an eval needs covers")
-        locked = bool(raw.get("locked", False))
-        if locked and source in ("dependency", "overlay"):
-            s.warnings.append(f"{w}: locked is ignored in {source} stelas")
-            locked = False
+        locked = raw.get("locked", False)
+        if not isinstance(locked, bool):
+            raise StelaError(f"{w}: locked must be true or false")
         when = _parse_when(raw.get("when"), w)
-        if when.imported and source not in ("dependency", "overlay"):
-            s.warnings.append(f"{w}: when.imported only applies to dependency and overlay stelas; ignored")
-            when.imported = False
         overrides = _strs(raw.get("overrides"), f"{w}.overrides")
         for ref in overrides:
             split_ref(ref)
         overrides = ["#".join((normalize_purl(r.split("#")[0]), r.split("#")[1])) for r in overrides]
-        tokens = raw.get("tokens")
-        if tokens is not None and (not isinstance(tokens, int) or tokens < 0):
-            raise StelaError(f"{w}: tokens must be a non-negative integer")
-        ins = Inscription(id=ins_id, kind=kind, path=path, summary=_line(raw.get("summary", ""), f"{w}: summary"),
-                          load=load, tokens=tokens, locked=locked, overrides=overrides, when=when, tool=tool,
-                          args=_strs(raw.get("args"), f"{w}.args"), covers=covers, index=n, stela=s)
+        ins = Inscription(id=ins_id, kind=kind, path=path,
+                          description=_line(raw.get("description", ""), f"{w}: description"),
+                          load=load, locked=locked and not theirs, overrides=[] if theirs else overrides, when=when,
+                          tool=tool, args=_strs(raw.get("args"), f"{w}.args"), covers=covers, index=n, stela=s)
         ins.hidden = hidden_text(ins)
         if ins.hidden:
             s.warnings.append(f"{w}: {ins.hidden}: text an agent reads but a reviewer does not see"
-                              + ("; not delivered" if source in ("dependency", "overlay") else ""))
+                              + ("" if source == "workspace" else "; not delivered"))
         s.inscriptions.append(ins)
     for ins in s.inscriptions:
         missing = [c for c in ins.covers if c not in seen]

@@ -1,0 +1,23 @@
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
+# Acme's organization-wide stela. Every Acme repository lists it under [[use]].
+[stela]
+spec = "0.2"
+id = "pkg:github/acme/org-stela"
+description = "Acme engineering principles and security policy"
+
+[[inscription]]
+path = "principles.md"
+description = "Engineering principles"
+
+[[inscription]]
+kind = "check"
+path = "checks/no-secrets.yml"
+description = "No credentials in source"
+tool = "semgrep"
+args = ["scan", "--metrics=off", "--config", "{path}", "--sarif", "--quiet", "{files}"]
+locked = true
+
+[[inscription]]
+path = "review.md"
+description = "Code review checklist"
+when.tasks = ["review"]

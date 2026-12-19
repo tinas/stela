@@ -28,7 +28,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 DIRECTIVE = re.compile(r"^<!--\s*doctest:\s*(.*?)\s*-->$")
-IGNORE = shutil.ignore_patterns(".git", ".stela", "__pycache__", "*.egg-info", "build", "dist")
+IGNORE = shutil.ignore_patterns(".git", ".stela", "__pycache__", "*.egg-info", "build", "dist")   # a fresh clone
 
 
 def blocks(path: Path):
