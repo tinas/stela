@@ -8,6 +8,8 @@ Editors with TOML support (Even Better TOML, Taplo, Tombi) complete and check `s
 #:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
 ```
 
+Without that line, an editor cannot tell which schema a `stela.toml` follows, and shows nothing. In VS Code, Even Better TOML (version 0.21) shows the description of a key inside `[[inscription]]`, `[[use]]` and the other `[[…]]` tables when you hover its value, not its name; elsewhere, hovering the name works.
+
 `stela validate <dir>` loads a manifest the way a resolver will, and reports the first problem.
 
 ## The tables at a glance

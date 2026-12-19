@@ -33,9 +33,10 @@ The notes are plain Markdown, wherever you like. `docs/agents/architecture.md` i
 Return errors as `application/problem+json` with `type`, `title` and `status`. Never return a bare string: the web client parses every error body.
 ```
 
-`stela.toml`, at the root, says what the notes are and when each applies:
+`stela.toml`, at the root, says what the notes are and when each applies. Its first line lets your editor check the file and explain each key on hover:
 
 ```toml
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
 [stela]
 spec = "0.1"
 id = "pkg:github/your-org/hello-service"

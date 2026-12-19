@@ -1,3 +1,4 @@
+#:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
 # The backend team's stela. Spring services list it under [[use]] after the org stela.
 [stela]
 spec = "0.1"

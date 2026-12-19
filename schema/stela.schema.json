@@ -21,7 +21,8 @@
           "description": "The specification version the manifest is written for: \"0.1\"."
         },
         "id": {
-          "$ref": "#/$defs/purl",
+          "type": "string",
+          "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
           "description": "The stela's name, a purl without version. A library uses its package's purl (pkg:npm/@acme/ui-kit); a repository or an org/team stela its repository (pkg:github/acme/org-stela). Overlays leave it out."
         },
         "version": {
@@ -34,11 +35,13 @@
           "description": "One line for people reading the manifest. Not delivered to agents."
         },
         "describes": {
-          "$ref": "#/$defs/purl",
+          "type": "string",
+          "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
           "description": "Overlays only: the purl, without version, of the package the overlay speaks for."
         },
         "versions": {
-          "$ref": "#/$defs/vers",
+          "type": "string",
+          "pattern": "^(\\*|((=|!=|<|<=|>|>=)?[^|<>=!]+)(\\|(=|!=|<|<=|>|>=)?[^|<>=!]+)*)$",
           "description": "Overlays only: the versions of `describes` this overlay applies to, such as \">=5|<6\". Default \"*\"."
         }
       },
@@ -79,7 +82,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^pkg:"
+            "pattern": "^pkg:",
+            "description": "Installed packages whose stelas are read: purls, or prefixes ending in *. Default: none."
           },
           "description": "Installed packages whose stelas are read: purls, or prefixes ending in *. Default: none."
         },
@@ -103,8 +107,10 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "type": "string"
-            }
+              "type": "string",
+              "description": "The arguments the tool runs with. {path} is the check's configuration file, {files} the files being checked, one argument each."
+            },
+            "description": "The arguments the tool runs with. {path} is the check's configuration file, {files} the files being checked, one argument each."
           }
         }
       }
@@ -124,7 +130,8 @@
         "block": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "description": "Label values that exclude a stela. Default [\"suspicious\"]."
           },
           "description": "Label values that exclude a stela. Default [\"suspicious\"]."
         }
@@ -140,7 +147,8 @@
           "description": "CycloneDX JSON SBOMs, relative to the workspace root; globs allowed. Default: bom.json, sbom.json, *.cdx.json, target/bom.json, build/reports/bom.json, build/reports/cyclonedx/bom.json.",
           "items": {
             "type": "string",
-            "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$)).+$"
+            "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$)).+$",
+            "description": "CycloneDX JSON SBOMs, relative to the workspace root; globs allowed. Default: bom.json, sbom.json, *.cdx.json, target/bom.json, build/reports/bom.json, build/reports/cyclonedx/bom.json."
           }
         }
       }
@@ -157,7 +165,8 @@
               "claude",
               "copilot",
               "cursor"
-            ]
+            ],
+            "description": "Which agents' files to write: agents-md (AGENTS.md, .agents/skills), claude (.claude/rules, .claude/skills, CLAUDE.md import), copilot (.github/instructions), cursor (.cursor/rules). Default [\"agents-md\"]."
           },
           "description": "Which agents' files to write: agents-md (AGENTS.md, .agents/skills), claude (.claude/rules, .claude/skills, CLAUDE.md import), copilot (.github/instructions), cursor (.cursor/rules). Default [\"agents-md\"]."
         },
@@ -238,7 +247,7 @@
           }
         }
       ],
-      "description": "Where a stela or labeler is: git + rev, or a local path."
+      "description": "An organization or team stela ([[use]]), an overlay collection ([[overlay]]) or a labeler ([[labeler]]): git with rev, or a local path. Later [[use]] entries take precedence."
     },
     "dep": {
       "oneOf": [
@@ -253,11 +262,13 @@
           "additionalProperties": false,
           "properties": {
             "purl": {
-              "$ref": "#/$defs/purl",
+              "type": "string",
+              "pattern": "^pkg:[a-zA-Z][a-zA-Z0-9.+-]*/(?:[^#?]*/)?[^/@#?]+$",
               "description": "The dependency's purl, without version."
             },
             "versions": {
-              "$ref": "#/$defs/vers",
+              "type": "string",
+              "pattern": "^(\\*|((=|!=|<|<=|>|>=)?[^|<>=!]+)(\\|(=|!=|<|<=|>|>=)?[^|<>=!]+)*)$",
               "description": "The installed versions that match, such as \">=2\". Default \"*\"."
             },
             "scope": {
@@ -280,7 +291,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+            "description": "Globs the file's path must match, relative to the workspace root: \"**/db/migration/**\". A glob without / matches at any depth."
           },
           "description": "Globs the file's path must match, relative to the workspace root: \"**/db/migration/**\". A glob without / matches at any depth."
         },
@@ -310,14 +322,16 @@
               "ts",
               "vue",
               "yaml"
-            ]
+            ],
+            "description": "Language ids from SPEC Appendix A."
           },
           "description": "Language ids from SPEC Appendix A."
         },
         "tasks": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "description": "The agent's task: feature, fix, refactor, test, review, upgrade, docs, or an extension task with a dot. Delivered as a conditional pointer."
           },
           "description": "The agent's task: feature, fix, refactor, test, review, upgrade, docs, or an extension task with a dot. Delivered as a conditional pointer."
         },
@@ -395,7 +409,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^pkg:.+#[a-z0-9][a-z0-9-]*$"
+            "pattern": "^pkg:.+#[a-z0-9][a-z0-9-]*$",
+            "description": "Refs (<stela id>#<id>) of less specific inscriptions this one replaces while it applies."
           },
           "description": "Refs (<stela id>#<id>) of less specific inscriptions this one replaces while it applies."
         },
@@ -411,14 +426,16 @@
         "args": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "description": "Checks: its arguments. {path} is the check's configuration file, {files} the files being checked. Ignored in packages and overlays, where [checks.allow] gives them."
           },
           "description": "Checks: its arguments. {path} is the check's configuration file, {files} the files being checked. Ignored in packages and overlays, where [checks.allow] gives them."
         },
         "covers": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "description": "Evals: the ids of inscriptions in this stela that the eval tests. Required for evals."
           },
           "description": "Evals: the ids of inscriptions in this stela that the eval tests. Required for evals."
         }
@@ -436,7 +453,8 @@
             "required": [
               "tool"
             ]
-          }
+          },
+          "description": "One unit of guidance. Required: id, kind (instructions, skill, check, eval) and path. Optional: summary, load and when, which decide how and where it reaches agents; tokens, overrides, locked; tool and args for checks; covers for evals."
         },
         {
           "if": {
@@ -450,10 +468,11 @@
             "required": [
               "covers"
             ]
-          }
+          },
+          "description": "One unit of guidance. Required: id, kind (instructions, skill, check, eval) and path. Optional: summary, load and when, which decide how and where it reaches agents; tokens, overrides, locked; tool and args for checks; covers for evals."
         }
       ],
-      "description": "One unit of guidance."
+      "description": "One unit of guidance. Required: id, kind (instructions, skill, check, eval) and path. Optional: summary, load and when, which decide how and where it reaches agents; tokens, overrides, locked; tool and args for checks; covers for evals."
     }
   }
 }

@@ -3,7 +3,8 @@
 ## Unreleased
 
 - [`stela.toml` reference](docs/stela-toml.md): every table and key, what it is for, its default, and the common errors.
-- The JSON schema describes every key, so editors show the reference on hover.
+- The JSON schema describes every key, shaped so that Even Better TOML shows each description on hover.
+- The example manifests start with a `#:schema` line, so editors explain them.
 
 ## 0.1.0
 

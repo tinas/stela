@@ -6,12 +6,12 @@ id = "pkg:github/acme/org-stela"
 version = "3.1.0"
 source = "use"
 origin = "../acme-org-stela"
-digest = "sha256:d73d1de6cbf4bd6893abbda7576ce85458a079921b59a001a706b4cba64a1b07"
+digest = "sha256:3ea718fce3d667aaed4c31f8981037ba3a0681e6df7baebc5a9ed8dca8b745c5"
 inscriptions = ["principles", "no-secrets", "review"]
 
 [[stela]]
 id = "pkg:github/acme/report-engine"
 source = "workspace"
 origin = "stela.toml"
-digest = "sha256:14838aa2a01acb375157fb7175ea13946e258d5fe0c321622ce0525e852121e6"
+digest = "sha256:caecdb769978310c979f20940d29d68650e4745a7beba2c36a886ba05fd466e5"
 inscriptions = []
