@@ -21,6 +21,7 @@ flowchart LR
 | set it up for a team or a company | [Getting started](getting-started.md), then [adopting it in an organization](adopting.md) |
 | ship guidance with your library | [Library authors](library-authors.md) |
 | write guidance that agents follow | [Writing guidance](writing-guidance.md) |
+| look up a key in `stela.toml` | [`stela.toml` reference](stela-toml.md) |
 | know what can go wrong, and what stops it | [Security](security.md) |
 | build a resolver or a tool | [SPEC.md](../SPEC.md), [conformance](../conformance/), [schema](../schema/) |
 
@@ -28,7 +29,7 @@ flowchart LR
 
 **Guides.** [Quickstart](quickstart.md) · [Getting started](getting-started.md) · [Library authors](library-authors.md) · [Writing guidance](writing-guidance.md) · [Adopting it in an organization](adopting.md) · [Ecosystems](ecosystems.md)
 
-**Reference.** [Commands](cli.md) · [The specification](../SPEC.md) · [JSON schemas](../schema/) · [Conformance suite](../conformance/) · [The worked example](../examples/README.md)
+**Reference.** [`stela.toml`](stela-toml.md) · [Commands](cli.md) · [The specification](../SPEC.md) · [JSON schemas](../schema/) · [Conformance suite](../conformance/) · [The worked example](../examples/README.md)
 
 **Background.** [Philosophy](philosophy.md) · [Security](security.md) · [Questions](faq.md) · [Decisions](decisions.md) · [Roadmap](roadmap.md) · [Changelog](../CHANGELOG.md)
 

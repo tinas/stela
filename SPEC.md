@@ -56,7 +56,7 @@ An author who follows Part I can rely on every conforming resolver to deliver th
 
 ## 3. The manifest
 
-A manifest MUST be a [TOML 1.0](https://toml.io/en/v1.0.0) document named `stela.toml`, encoded as UTF-8. The directory that holds it is the stela.
+A manifest MUST be a [TOML 1.0](https://toml.io/en/v1.0.0) document named `stela.toml`, encoded as UTF-8. The directory that holds it is the stela. [docs/stela-toml.md](docs/stela-toml.md) explains every key with examples (informative).
 
 ### 3.1 Where a stela lives
 

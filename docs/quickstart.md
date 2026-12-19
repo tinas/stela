@@ -59,7 +59,7 @@ load = "always"
 when.paths = ["src/api/**"]           # only while editing the HTTP API
 ```
 
-The `id` is a [package URL](https://github.com/package-url/purl-spec) that names your repository. Each `[[inscription]]` is one unit of guidance.
+The `id` is a [package URL](https://github.com/package-url/purl-spec) that names your repository. Each `[[inscription]]` is one unit of guidance; [`stela.toml` reference](stela-toml.md) explains every key.
 
 ## 3. Sync
 

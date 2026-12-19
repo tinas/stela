@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- [`stela.toml` reference](docs/stela-toml.md): every table and key, what it is for, its default, and the common errors.
+- The JSON schema describes every key, so editors show the reference on hover.
+
 ## 0.1.0
 
 The first release: specification draft 0.1, its reference resolver `stelaproto` (Python, no dependencies), a GitHub Action, and a worked example in four languages.

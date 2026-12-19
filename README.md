@@ -243,7 +243,7 @@ bin/stela eval --root examples/ui-app/node_modules/@acme/ui-kit --agent "python3
 Start at [docs/](docs/README.md), which says what to read for what you want to do.
 
 - **Guides:** [quickstart](docs/quickstart.md), [getting started](docs/getting-started.md), [library authors](docs/library-authors.md), [writing guidance](docs/writing-guidance.md), [adopting it in an organization](docs/adopting.md), [ecosystems](docs/ecosystems.md)
-- **Reference:** [SPEC.md](SPEC.md), the protocol; [commands](docs/cli.md); [schema/](schema/); [conformance/](conformance/); [impl/](impl/), the resolvers
+- **Reference:** [`stela.toml`](docs/stela-toml.md), every key explained; [SPEC.md](SPEC.md), the protocol; [commands](docs/cli.md); [schema/](schema/); [conformance/](conformance/); [impl/](impl/), the resolvers
 - **Background:** [philosophy](docs/philosophy.md), [security](docs/security.md), [questions](docs/faq.md), [decisions](docs/decisions.md), [roadmap](docs/roadmap.md), [CHANGELOG.md](CHANGELOG.md)
 
 ## What Stela is not

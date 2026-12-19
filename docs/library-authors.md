@@ -22,7 +22,7 @@ Put the guide next to your code, for example in `agents/index.md`. Start it with
 - Pass choices to `AcSelect`, `AcRadioGroup` and `AcTabs` with `:items`, an array of `{ value, label }`. The `options` prop was removed in 2.0.
 ```
 
-Then list it in a `stela.toml` at the package root. Its `id` is your package's own [purl](https://github.com/package-url/purl-spec):
+Then list it in a `stela.toml` at the package root ([every key](stela-toml.md)). Its `id` is your package's own [purl](https://github.com/package-url/purl-spec):
 
 ```toml
 [stela]

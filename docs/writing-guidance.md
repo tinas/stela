@@ -1,6 +1,6 @@
 # Writing good guidance
 
-Stela decides *where* guidance goes and *when* an agent sees it. Whether the guidance helps is up to its author. This page collects what works, with examples from [examples/](../examples/README.md).
+Stela decides *where* guidance goes and *when* an agent sees it. Whether the guidance helps is up to its author. For what each key of `stela.toml` does, see the [reference](stela-toml.md). This page collects what works, with examples from [examples/](../examples/README.md).
 
 ## 1. Put it where its owner is
 

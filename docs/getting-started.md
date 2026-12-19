@@ -73,7 +73,7 @@ load = "always"          # inlined into every agent's context
 - Fix root causes, not symptoms.
 ```
 
-Editors with TOML support (Even Better TOML, Taplo, Tombi) validate and complete `stela.toml` when its first line points to the schema:
+Every key is explained in the [`stela.toml` reference](stela-toml.md). Editors with TOML support (Even Better TOML, Taplo, Tombi) validate and complete `stela.toml`, and describe each key on hover, when its first line points to the schema:
 
 ```toml
 #:schema https://raw.githubusercontent.com/tinas/stela/main/schema/stela.schema.json
